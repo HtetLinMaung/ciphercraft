@@ -1,0 +1,375 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro';
+---
+<ToolLayout
+  title="Hash Generator"
+  subtitle="A hash is like a fingerprint — unique to your exact content. Change one letter and the entire fingerprint changes completely."
+>
+  <div class="tool-wrap">
+
+    <!-- Input area -->
+    <div class="field">
+      <div class="label-row">
+        <label class="label" for="hash-input">Type or paste anything...</label>
+        <span class="byte-count" id="byte-count">0 characters</span>
+      </div>
+      <textarea class="textarea" id="hash-input" rows="6" placeholder="Type or paste text here to see its hash instantly..."></textarea>
+    </div>
+
+    <!-- Algorithm pills -->
+    <div class="field">
+      <div class="label">Algorithm</div>
+      <div class="algo-pills" role="radiogroup">
+        <button class="algo-pill active" data-algo="SHA-256" role="radio" aria-checked="true">SHA-256</button>
+        <button class="algo-pill" data-algo="SHA-384" role="radio" aria-checked="false">SHA-384</button>
+        <button class="algo-pill" data-algo="SHA-512" role="radio" aria-checked="false">SHA-512</button>
+      </div>
+    </div>
+
+    <!-- Hash output -->
+    <div class="hash-display" id="hash-display">
+      <div class="hash-label-row">
+        <span class="hash-algo-tag" id="hash-algo-tag">SHA-256</span>
+        <button class="btn-copy-hash" id="btn-copy-hash">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.75"/></svg>
+          Copy
+        </button>
+      </div>
+      <div class="hash-value" id="hash-value">—</div>
+    </div>
+
+    <!-- Avalanche demo -->
+    <details class="avalanche-demo" open>
+      <summary>
+        <span>See the avalanche effect in action</span>
+        <span class="summary-sub">How "hello" vs "Hello" produce completely different hashes</span>
+      </summary>
+      <div class="avalanche-grid">
+        <div class="avalanche-col">
+          <div class="av-label">Input: <code>"hello"</code></div>
+          <div class="av-hash" id="av-hello"></div>
+        </div>
+        <div class="avalanche-col">
+          <div class="av-label">Input: <code>"Hello"</code></div>
+          <div class="av-hash" id="av-Hello"></div>
+        </div>
+      </div>
+      <p class="avalanche-note">Highlighted bytes are different between the two hashes.</p>
+    </details>
+
+    <details class="explainer">
+      <summary>What is a hash and why does it change so dramatically?</summary>
+      <p>A cryptographic hash function takes any input and produces a fixed-length output. It's designed so that even a tiny change in the input — like capitalising one letter — causes roughly half of the output bytes to flip. This "avalanche effect" is intentional and essential for security. Hashes are one-way: you can't reverse a hash to recover the original input.</p>
+    </details>
+  </div>
+</ToolLayout>
+
+<style>
+.tool-wrap { display: flex; flex-direction: column; gap: 1.5rem; }
+
+.field { display: flex; flex-direction: column; gap: 0.5rem; }
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.label { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.byte-count { font-size: 0.8125rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+
+.textarea {
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.875rem 1rem;
+  color: var(--ink);
+  width: 100%;
+  resize: vertical;
+  line-height: 1.6;
+  transition: border-color 0.15s;
+}
+.textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px oklch(52% 0.22 27 / 0.1);
+}
+
+/* Algorithm pills */
+.algo-pills {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.algo-pill {
+  padding: 0.4rem 1rem;
+  border-radius: 99px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.algo-pill:hover { border-color: var(--accent); color: var(--accent); }
+.algo-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+/* Hash display */
+.hash-display {
+  background: var(--code-bg);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+}
+.hash-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+.hash-algo-tag {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-light);
+}
+.btn-copy-hash {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  background: oklch(28% 0.03 260);
+  color: var(--code-fg);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.625rem;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-copy-hash:hover { background: oklch(35% 0.03 260); }
+.hash-value {
+  font-family: var(--font-mono);
+  font-size: 0.825rem;
+  color: var(--code-fg);
+  word-break: break-all;
+  line-height: 1.75;
+  min-height: 1.5rem;
+  transition: opacity 0.1s;
+}
+.hash-value.updating { opacity: 0.4; }
+
+/* Avalanche demo */
+.avalanche-demo {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.avalanche-demo > summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  list-style: none;
+  background: var(--paper-warm);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.avalanche-demo > summary:hover { background: var(--border); }
+.summary-sub {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.avalanche-demo[open] > summary {
+  border-bottom: 1.5px solid var(--border);
+}
+.avalanche-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  background: var(--code-bg);
+}
+.avalanche-col {
+  padding: 1.125rem;
+}
+.avalanche-col:first-child {
+  border-right: 1px solid oklch(28% 0.03 260);
+}
+.av-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--code-fg);
+  margin-bottom: 0.625rem;
+  opacity: 0.7;
+}
+.av-label code {
+  font-family: var(--font-mono);
+  background: oklch(25% 0.03 260);
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+}
+.av-hash {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.av-byte {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  padding: 0.15rem 0.3rem;
+  border-radius: 3px;
+  background: oklch(25% 0.03 260);
+  color: var(--code-fg);
+  transition: background 0.2s, color 0.2s;
+}
+.av-byte.diff {
+  background: oklch(38% 0.18 27);
+  color: var(--accent-light);
+}
+.avalanche-note {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+  background: var(--paper-warm);
+  border-top: 1px solid var(--border);
+}
+
+.explainer {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.25rem;
+}
+.explainer summary {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.explainer summary::before {
+  content: '?';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--border);
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.explainer[open] summary { color: var(--ink); margin-bottom: 0.75rem; }
+.explainer p { font-size: 0.9rem; color: var(--ink-muted); line-height: 1.7; }
+
+@media (max-width: 520px) {
+  .avalanche-grid { grid-template-columns: 1fr; }
+  .avalanche-col:first-child { border-right: none; border-bottom: 1px solid oklch(28% 0.03 260); }
+}
+</style>
+
+<script>
+const hashInput = document.getElementById('hash-input') as HTMLTextAreaElement;
+const hashValue = document.getElementById('hash-value')!;
+const hashAlgoTag = document.getElementById('hash-algo-tag')!;
+const byteCount = document.getElementById('byte-count')!;
+const btnCopyHash = document.getElementById('btn-copy-hash') as HTMLButtonElement;
+
+let currentAlgo = 'SHA-256';
+let debounceTimer: ReturnType<typeof setTimeout>;
+
+// ── Algorithm pill selection ───────────────────────────────────────────────
+document.querySelectorAll<HTMLButtonElement>('.algo-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('.algo-pill').forEach(p => {
+      p.classList.remove('active');
+      p.setAttribute('aria-checked', 'false');
+    });
+    pill.classList.add('active');
+    pill.setAttribute('aria-checked', 'true');
+    currentAlgo = pill.dataset.algo!;
+    hashAlgoTag.textContent = currentAlgo;
+    updateHash();
+  });
+});
+
+// ── Hash function ──────────────────────────────────────────────────────────
+async function sha(text: string, algo: string): Promise<string> {
+  const enc = new TextEncoder();
+  const buf = await crypto.subtle.digest(algo, enc.encode(text));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function updateHash() {
+  const text = hashInput.value;
+  const bytes = new TextEncoder().encode(text).length;
+  byteCount.textContent = `${text.length} character${text.length !== 1 ? 's' : ''} · ${bytes} byte${bytes !== 1 ? 's' : ''}`;
+
+  if (!text) {
+    hashValue.textContent = '—';
+    return;
+  }
+  hashValue.classList.add('updating');
+  const hex = await sha(text, currentAlgo);
+  hashValue.textContent = hex;
+  hashValue.classList.remove('updating');
+}
+
+hashInput.addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(updateHash, 150);
+});
+
+// ── Copy hash ──────────────────────────────────────────────────────────────
+btnCopyHash.addEventListener('click', async () => {
+  const val = hashValue.textContent || '';
+  if (val === '—') return;
+  await navigator.clipboard.writeText(val);
+  const orig = btnCopyHash.innerHTML;
+  btnCopyHash.textContent = '✓ Copied!';
+  setTimeout(() => { btnCopyHash.innerHTML = orig; }, 2000);
+});
+
+// ── Avalanche demo ─────────────────────────────────────────────────────────
+async function renderAvalanche() {
+  const helloHash = await sha('hello', 'SHA-256');
+  const HelloHash = await sha('Hello', 'SHA-256');
+
+  const helloEl = document.getElementById('av-hello')!;
+  const HelloEl = document.getElementById('av-Hello')!;
+
+  const helloPairs = helloHash.match(/.{2}/g)!;
+  const HelloPairs = HelloHash.match(/.{2}/g)!;
+
+  helloEl.innerHTML = '';
+  HelloEl.innerHTML = '';
+
+  helloPairs.forEach((byte, i) => {
+    const span = document.createElement('span');
+    span.className = 'av-byte' + (byte !== HelloPairs[i] ? ' diff' : '');
+    span.textContent = byte;
+    helloEl.appendChild(span);
+  });
+  HelloPairs.forEach((byte, i) => {
+    const span = document.createElement('span');
+    span.className = 'av-byte' + (byte !== helloPairs[i] ? ' diff' : '');
+    span.textContent = byte;
+    HelloEl.appendChild(span);
+  });
+}
+
+renderAvalanche();
+</script>

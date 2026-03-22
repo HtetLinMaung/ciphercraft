@@ -1,0 +1,446 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Crypto Tools" description="Practical cryptography tools that run entirely in your browser. Encrypt text, hash passwords, generate secure passwords, and more.">
+  <nav class="nav">
+    <div class="nav-inner">
+      <a href="/" class="nav-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="6" fill="var(--accent)"/>
+          <path d="M16 6a6 6 0 0 0-6 6v2H8v12h16V14h-2v-2a6 6 0 0 0-6-6zm0 3a3 3 0 0 1 3 3v2h-6v-2a3 3 0 0 1 3-3zm0 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="white"/>
+        </svg>
+        <span>CipherCraft</span>
+      </a>
+      <div class="nav-links" id="web-nav-links">
+        <a href="/algorithms/aes" class="nav-link">AES</a>
+        <a href="/algorithms/rsa" class="nav-link">RSA</a>
+        <a href="/algorithms/ecc" class="nav-link">ECC</a>
+        <a href="/algorithms/hashing" class="nav-link">Hashing</a>
+        <a href="/algorithms/tls" class="nav-link">TLS</a>
+        <a href="/tools" class="nav-link nav-link-active">Tools</a>
+      </div>
+      <a href="/" class="nav-back" id="web-nav-back">← Home</a>
+    </div>
+  </nav>
+
+  <main>
+    <!-- Hero -->
+    <section class="tools-hero">
+      <div class="container">
+        <div class="hero-eyebrow">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Runs entirely in your browser — nothing is sent to any server
+        </div>
+        <h1 class="hero-title">
+          Practical crypto tools<br>
+          <em>no technical knowledge needed</em>
+        </h1>
+        <p class="hero-desc">
+          Encrypt messages, hash passwords, generate strong passwords, and more — all with simple, friendly interfaces. Your data never leaves your device.
+        </p>
+      </div>
+    </section>
+
+    <!-- Tools grid -->
+    <section class="tools-section">
+      <div class="container">
+        <div class="tools-grid">
+          <a href="/tools/encrypt-text" class="tool-card">
+            <div class="tool-icon">🔐</div>
+            <div class="tool-info">
+              <h2>Encrypt &amp; Decrypt Text</h2>
+              <p>Lock a message with a password so only the right person can read it. Uses strong AES-256 encryption.</p>
+            </div>
+            <div class="tool-arrow">→</div>
+          </a>
+
+          <a href="/tools/password-hasher" class="tool-card">
+            <div class="tool-icon">🔑</div>
+            <div class="tool-info">
+              <h2>Password Hasher</h2>
+              <p>Turn a password into an unreadable fingerprint. Verify passwords without storing the original.</p>
+            </div>
+            <div class="tool-arrow">→</div>
+          </a>
+
+          <a href="/tools/hash-generator" class="tool-card">
+            <div class="tool-icon">#️⃣</div>
+            <div class="tool-info">
+              <h2>Hash Generator</h2>
+              <p>Create a unique fingerprint for any text. Change one character and the entire fingerprint changes.</p>
+            </div>
+            <div class="tool-arrow">→</div>
+          </a>
+
+          <a href="/tools/hmac-generator" class="tool-card">
+            <div class="tool-icon">🛡️</div>
+            <div class="tool-info">
+              <h2>HMAC Generator</h2>
+              <p>Prove a message is authentic and hasn't been tampered with, using a shared secret key.</p>
+            </div>
+            <div class="tool-arrow">→</div>
+          </a>
+
+          <a href="/tools/password-generator" class="tool-card">
+            <div class="tool-icon">🎲</div>
+            <div class="tool-info">
+              <h2>Secure Password Generator</h2>
+              <p>Generate truly random, strong passwords or memorable passphrases. Customisable length and character sets.</p>
+            </div>
+            <div class="tool-arrow">→</div>
+          </a>
+
+          <a href="/tools/base64" class="tool-card">
+            <div class="tool-icon">🔁</div>
+            <div class="tool-info">
+              <h2>Base64 Encode / Decode</h2>
+              <p>Convert any text or file into safe plain-text characters, or decode Base64 back to its original form.</p>
+            </div>
+            <div class="tool-arrow">→</div>
+          </a>
+        </div>
+
+        <!-- Desktop app download banner -->
+        <div class="download-banner">
+          <div class="download-banner-icon">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="8" fill="var(--accent)" opacity="0.12"/>
+              <path d="M16 6a5 5 0 0 0-5 5v2H9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2v-2a5 5 0 0 0-5-5zm0 2.5a2.5 2.5 0 0 1 2.5 2.5v2h-5v-2A2.5 2.5 0 0 1 16 8.5zm0 7.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="var(--accent)"/>
+            </svg>
+          </div>
+          <div class="download-banner-body">
+            <h2 class="download-banner-title">Get the Desktop App</h2>
+            <p class="download-banner-desc">All tools available offline. Nothing ever leaves your device — no browser required.</p>
+            <div class="download-buttons">
+              <a href="https://github.com/YOUR_USERNAME/ciphercraft-desktop/releases/latest/download/CipherCraft.dmg" class="download-btn">
+                <!-- Apple icon -->
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+                </svg>
+                macOS
+              </a>
+              <a href="https://github.com/YOUR_USERNAME/ciphercraft-desktop/releases/latest/download/CipherCraft_Setup.exe" class="download-btn">
+                <!-- Windows icon -->
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M3 5.557L10.527 4.5v7.008H3V5.557zm0 12.886L10.527 19.5v-7.008H3v5.95zM11.473 4.37L21 3v8.508h-9.527V4.37zm0 15.26v-7.13H21V21l-9.527-1.37z"/>
+                </svg>
+                Windows
+              </a>
+              <a href="https://github.com/YOUR_USERNAME/ciphercraft-desktop/releases/latest/download/CipherCraft.AppImage" class="download-btn">
+                <!-- Linux penguin icon -->
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/>
+                </svg>
+                Linux
+              </a>
+            </div>
+            <p class="download-note">Free and open source · All cryptography runs locally · <a href="https://github.com/YOUR_USERNAME/ciphercraft-desktop/releases" style="color:inherit;text-decoration:underline;text-underline-offset:2px">All releases</a></p>
+          </div>
+        </div>
+
+        <!-- Privacy note -->
+        <div class="privacy-note">
+          <div class="privacy-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+              <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <strong>Your privacy is built in.</strong> Every tool on this page uses your browser's built-in cryptography — the same technology used by banks and secure websites. Nothing you type is ever transmitted anywhere.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
+            <rect width="32" height="32" rx="6" fill="var(--accent)"/>
+            <path d="M16 6a6 6 0 0 0-6 6v2H8v12h16V14h-2v-2a6 6 0 0 0-6-6zm0 3a3 3 0 0 1 3 3v2h-6v-2a3 3 0 0 1 3-3zm0 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="white"/>
+          </svg>
+          <span>CipherCraft</span>
+        </div>
+        <p class="footer-note">All tools run locally in your browser — your data never leaves your device.</p>
+      </div>
+    </div>
+  </footer>
+</Base>
+
+<style>
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: oklch(97% 0.008 85 / 0.94);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 2rem;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  justify-content: space-between;
+}
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  flex-shrink: 0;
+}
+.nav-links {
+  display: flex;
+  gap: 0.125rem;
+  flex: 1;
+  justify-content: center;
+}
+.nav-link {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  border-radius: var(--radius);
+  transition: color 0.15s, background 0.15s;
+}
+.nav-link:hover { color: var(--ink); background: var(--border); }
+.nav-link-active {
+  color: var(--accent);
+  background: oklch(93% 0.04 27);
+  font-weight: 600;
+}
+.nav-link-active:hover { background: oklch(88% 0.07 27); color: var(--accent); }
+.nav-back {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+  transition: color 0.15s;
+}
+.nav-back:hover { color: var(--ink); }
+
+/* Hero */
+.tools-hero {
+  background: var(--paper-warm);
+  border-bottom: 1px solid var(--border);
+  padding: 4.5rem 2rem 3.5rem;
+}
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: oklch(35% 0.15 140);
+  background: oklch(92% 0.07 140);
+  padding: 0.3rem 0.75rem;
+  border-radius: 99px;
+  margin-bottom: 1.5rem;
+}
+.hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin-bottom: 1.125rem;
+}
+.hero-title em {
+  font-style: italic;
+  color: var(--accent);
+}
+.hero-desc {
+  font-size: 1.0625rem;
+  color: var(--ink-muted);
+  max-width: 52ch;
+  line-height: 1.75;
+}
+
+/* Tools grid */
+.tools-section {
+  padding: 4rem 2rem 6rem;
+}
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.125rem;
+  margin-bottom: 3rem;
+}
+.tool-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  text-decoration: none;
+  color: inherit;
+}
+.tool-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+.tool-icon {
+  font-size: 2rem;
+  flex-shrink: 0;
+  line-height: 1;
+  margin-top: 0.125rem;
+}
+.tool-info {
+  flex: 1;
+  min-width: 0;
+}
+.tool-info h2 {
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.375rem;
+}
+.tool-info p {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+.tool-arrow {
+  font-size: 1.125rem;
+  color: var(--accent);
+  flex-shrink: 0;
+  align-self: center;
+  transition: transform 0.15s;
+}
+.tool-card:hover .tool-arrow { transform: translateX(4px); }
+
+/* Download banner */
+.download-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+  background: oklch(96% 0.03 27);
+  border: 1.5px solid oklch(80% 0.1 27);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  margin-bottom: 1.5rem;
+}
+.download-banner-icon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}
+.download-banner-body {
+  flex: 1;
+  min-width: 0;
+}
+.download-banner-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: 0.375rem;
+}
+.download-banner-desc {
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+  line-height: 1.6;
+  margin-bottom: 1.125rem;
+  max-width: 52ch;
+}
+.download-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-bottom: 0.875rem;
+}
+.download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 0.5rem 1.125rem;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s, transform 0.15s;
+  cursor: pointer;
+}
+.download-btn:hover {
+  background: oklch(from var(--accent) calc(l - 0.08) c h);
+  transform: translateY(-1px);
+}
+.download-note {
+  font-size: 0.8125rem;
+  color: var(--ink-faint);
+  margin: 0;
+}
+
+/* Privacy note */
+.privacy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  background: oklch(92% 0.07 140);
+  border: 1.5px solid oklch(80% 0.1 140);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem;
+  font-size: 0.9375rem;
+  color: oklch(28% 0.12 140);
+  line-height: 1.65;
+}
+.privacy-icon {
+  flex-shrink: 0;
+  color: oklch(35% 0.15 140);
+  margin-top: 0.125rem;
+}
+
+/* Footer */
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 1.75rem 2rem;
+}
+.footer-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+.footer-note { font-size: 0.8125rem; color: var(--ink-faint); }
+
+@media (max-width: 768px) {
+  .nav-links { display: none; }
+  .tools-hero { padding: 3rem 1.5rem 2.5rem; }
+  .tools-section { padding: 2.5rem 1.25rem 4rem; }
+  .tools-grid { grid-template-columns: 1fr; }
+}
+</style>

@@ -1,0 +1,494 @@
+---
+import Base from '../../layouts/Base.astro';
+import AlgoLayout from '../../components/AlgoLayout.astro';
+import CodeTabs from '../../components/CodeTabs.astro';
+
+const rustTls = `// Cargo.toml:
+// [dependencies]
+// rustls = "0.23"
+// tokio-rustls = "0.26"
+// webpki-roots = "0.26"
+
+use std::sync::Arc;
+use rustls::{ClientConfig, RootCertStore};
+use tokio_rustls::TlsConnector;
+use webpki_roots::TLS_SERVER_ROOTS;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Build a TLS client config using OS/platform root certificates
+    let mut root_store = RootCertStore::empty();
+    root_store.extend(TLS_SERVER_ROOTS.iter().cloned());
+
+    let config = ClientConfig::builder()
+        .with_root_certificates(root_store)
+        .with_no_client_auth();
+
+    let connector = TlsConnector::from(Arc::new(config));
+
+    // Connect over TLS 1.3 (rustls defaults to TLS 1.3)
+    let stream = tokio::net::TcpStream::connect("example.com:443").await?;
+    let domain = rustls::pki_types::ServerName::try_from("example.com")?;
+    let tls_stream = connector.connect(domain, stream).await?;
+
+    println!("TLS 1.3 connection established!");
+    println!("Protocol: {:?}", tls_stream.get_ref().1.protocol_version());
+    Ok(())
+}`;
+
+const jsTls = `// Node.js — built-in tls module + https
+import https from 'node:https';
+import tls from 'node:tls';
+import fs from 'node:fs';
+
+// ── Simple HTTPS request (TLS handled by Node) ──────────────────────────────
+https.get('https://example.com/', { minVersion: 'TLSv1.3' }, (res) => {
+  console.log('Status:', res.statusCode);
+  console.log('TLS version:', res.socket.getProtocol());
+  console.log('Cipher:', res.socket.getCipher());
+});
+
+// ── Custom TLS server with self-signed cert ─────────────────────────────────
+const server = tls.createServer({
+  key:  fs.readFileSync('server-key.pem'),
+  cert: fs.readFileSync('server-cert.pem'),
+  minVersion: 'TLSv1.3',  // Require TLS 1.3
+}, (socket) => {
+  console.log('Client connected, TLS:', socket.getProtocol());
+  socket.write('Hello over TLS!\\n');
+});
+server.listen(8443, () => console.log('TLS server on :8443'));
+
+// ── Mutual TLS (mTLS) client ────────────────────────────────────────────────
+const mtlsClient = tls.connect({
+  host: 'api.example.com',
+  port: 443,
+  cert: fs.readFileSync('client-cert.pem'), // Client certificate
+  key:  fs.readFileSync('client-key.pem'),  // Client private key
+  ca:   fs.readFileSync('ca-cert.pem'),     // Trust anchor
+  minVersion: 'TLSv1.3',
+}, () => {
+  console.log('mTLS connection established!');
+  console.log('Authorized:', mtlsClient.authorized);
+});`;
+
+const tsTls = `// TypeScript — Fetch API with TLS + certificate pinning pattern
+// TLS is handled automatically by the browser/runtime
+
+// ── Basic HTTPS fetch (TLS 1.3 negotiated by runtime) ──────────────────────
+async function secureFetch(url: string): Promise<Response> {
+  const response = await fetch(url, {
+    headers: {
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(\`HTTP \${response.status}: \${response.statusText}\`);
+  }
+  return response;
+}
+
+// ── Node.js 18+ with TLS options ─────────────────────────────────────────────
+import https from 'node:https';
+import { Agent } from 'node:https';
+
+const agent = new Agent({
+  minVersion: 'TLSv1.3',
+  // ciphers: 'TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256',
+});
+
+const res = await fetch('https://api.example.com/data', {
+  // @ts-expect-error — Node.js-specific option
+  dispatcher: agent,
+});
+
+// ── HSTS preloading header example ─────────────────────────────────────────
+// Set this header on your server:
+// Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+
+export { secureFetch };`;
+
+const csharpTls = `// .NET 6+ — HttpClient with TLS configuration
+using System.Net.Http;
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
+
+// ── Standard HTTPS with TLS 1.3 ─────────────────────────────────────────────
+var handler = new HttpClientHandler
+{
+    SslProtocols = SslProtocols.Tls13,  // Require TLS 1.3
+};
+
+using var client = new HttpClient(handler);
+var response = await client.GetAsync("https://example.com");
+Console.WriteLine($"Status: {response.StatusCode}");
+
+// ── Mutual TLS (mTLS) ───────────────────────────────────────────────────────
+var cert = new X509Certificate2("client.pfx", "password");
+
+var mtlsHandler = new HttpClientHandler();
+mtlsHandler.ClientCertificates.Add(cert);
+mtlsHandler.SslProtocols = SslProtocols.Tls13;
+
+using var mtlsClient = new HttpClient(mtlsHandler);
+var mtlsResponse = await mtlsClient.GetAsync("https://mtls.example.com/api");
+
+// ── Custom certificate validation (certificate pinning) ─────────────────────
+var pinningHandler = new HttpClientHandler
+{
+    ServerCertificateCustomValidationCallback = (msg, cert, chain, errors) =>
+    {
+        // Pin to a specific certificate thumbprint
+        const string expectedThumbprint = "AABBCC..."; // SHA-256 thumbprint
+        return cert?.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256)
+                   == expectedThumbprint;
+    }
+};`;
+
+const javaTls = `// Java 11+ — HttpClient with TLS configuration
+import javax.net.ssl.*;
+import java.net.http.*;
+import java.net.URI;
+import java.security.*;
+import java.security.cert.*;
+import java.time.Duration;
+
+// ── Standard HTTPS (TLS 1.3 preferred by default in Java 11+) ───────────────
+HttpClient client = HttpClient.newBuilder()
+    .version(HttpClient.Version.HTTP_2)
+    .connectTimeout(Duration.ofSeconds(10))
+    .build();
+
+HttpRequest request = HttpRequest.newBuilder()
+    .uri(URI.create("https://example.com"))
+    .GET()
+    .build();
+
+HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+System.out.println("Status: " + response.statusCode());
+
+// ── Custom SSLContext for mTLS ────────────────────────────────────────────────
+// Load client certificate
+KeyStore keyStore = KeyStore.getInstance("PKCS12");
+keyStore.load(new FileInputStream("client.p12"), "password".toCharArray());
+
+KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+kmf.init(keyStore, "password".toCharArray());
+
+SSLContext sslCtx = SSLContext.getInstance("TLSv1.3");
+sslCtx.init(kmf.getKeyManagers(), null, null);
+
+HttpClient mtlsClient = HttpClient.newBuilder()
+    .sslContext(sslCtx)
+    .build();`;
+
+const goTls = `// Go standard library — crypto/tls
+package main
+
+import (
+    "crypto/tls"
+    "crypto/x509"
+    "fmt"
+    "io"
+    "net/http"
+    "os"
+)
+
+// ── Standard HTTPS client (TLS 1.3 enabled by default) ─────────────────────
+func standardClient() *http.Client {
+    return &http.Client{
+        Transport: &http.Transport{
+            TLSClientConfig: &tls.Config{
+                MinVersion: tls.VersionTLS13,
+            },
+        },
+    }
+}
+
+// ── mTLS client with client certificate ─────────────────────────────────────
+func mTLSClient(certFile, keyFile, caFile string) (*http.Client, error) {
+    cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+    if err != nil { return nil, err }
+
+    caCert, err := os.ReadFile(caFile)
+    if err != nil { return nil, err }
+
+    caCertPool := x509.NewCertPool()
+    caCertPool.AppendCertsFromPEM(caCert)
+
+    tlsConfig := &tls.Config{
+        Certificates: []tls.Certificate{cert},
+        RootCAs:      caCertPool,
+        MinVersion:   tls.VersionTLS13,
+    }
+
+    return &http.Client{
+        Transport: &http.Transport{TLSClientConfig: tlsConfig},
+    }, nil
+}
+
+// ── TLS server ───────────────────────────────────────────────────────────────
+func tlsServer() {
+    server := &http.Server{
+        Addr: ":8443",
+        TLSConfig: &tls.Config{
+            MinVersion:               tls.VersionTLS13,
+            PreferServerCipherSuites: true,
+        },
+    }
+    server.ListenAndServeTLS("cert.pem", "key.pem")
+}`;
+---
+
+<Base title="TLS 1.3 — How HTTPS Works">
+  <AlgoLayout
+    title="TLS 1.3"
+    subtitle="How HTTPS Actually Works"
+    tag="Protocol"
+    difficulty="Advanced"
+    description="TLS 1.3 is the protocol that secures every HTTPS connection. It brings together asymmetric key exchange, symmetric encryption, and hashing into a coordinated handshake."
+  >
+
+    <section class="content-section">
+      <h2>Everything comes together in TLS</h2>
+      <p>TLS 1.3 is where all the cryptographic primitives you've learned meet in practice. A single HTTPS connection uses:</p>
+      <div class="tls-stack">
+        <div class="tls-layer">
+          <span class="layer-label">Key Exchange</span>
+          <span class="layer-algo">X25519 or P-256 (ECDH)</span>
+          <span class="layer-why">Agree on a shared secret without sending it over the wire</span>
+        </div>
+        <div class="tls-layer">
+          <span class="layer-label">Authentication</span>
+          <span class="layer-algo">RSA-PSS or ECDSA + X.509 certificates</span>
+          <span class="layer-why">Verify the server is who it claims to be</span>
+        </div>
+        <div class="tls-layer">
+          <span class="layer-label">Key Derivation</span>
+          <span class="layer-algo">HKDF-SHA256</span>
+          <span class="layer-why">Derive multiple session keys from the shared secret</span>
+        </div>
+        <div class="tls-layer accent">
+          <span class="layer-label">Bulk Encryption</span>
+          <span class="layer-algo">AES-256-GCM or ChaCha20-Poly1305</span>
+          <span class="layer-why">Encrypt all application data after the handshake</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Handshake animation -->
+    <section class="content-section" id="handshake">
+      <h2>TLS 1.3 Handshake</h2>
+      <p>TLS 1.3 halved the handshake from TLS 1.2 — from 2 round trips to 1. Click through to see each step.</p>
+
+      <div class="playground">
+        <div class="pg-header">
+          <span class="pg-title">TLS 1.3 Handshake Visualization</span>
+          <button id="hs-play" class="hs-play-btn">▶ Animate</button>
+        </div>
+        <div class="handshake-diagram" id="handshake-diagram">
+          <div class="hs-party client">
+            <div class="hs-party-label">Client</div>
+            <div class="hs-party-icon">💻</div>
+          </div>
+          <div class="hs-timeline">
+            <div class="hs-step" id="hs-step-0">
+              <div class="hs-msg client-to-server" data-step="0">
+                <span class="hs-arrow">→</span>
+                <div class="hs-msg-body">
+                  <strong>ClientHello</strong>
+                  <div class="hs-detail">Supported cipher suites, random nonce, key shares (X25519)</div>
+                </div>
+              </div>
+            </div>
+            <div class="hs-step" id="hs-step-1">
+              <div class="hs-msg server-to-client" data-step="1">
+                <span class="hs-arrow">←</span>
+                <div class="hs-msg-body">
+                  <strong>ServerHello</strong>
+                  <div class="hs-detail">Chosen cipher, server key share → both sides compute shared secret via ECDH</div>
+                </div>
+              </div>
+              <div class="hs-derived">
+                <span class="hs-key-icon">🔑</span>
+                Both sides derive handshake traffic keys via <code>HKDF</code>
+              </div>
+            </div>
+            <div class="hs-step" id="hs-step-2">
+              <div class="hs-msg server-to-client encrypted" data-step="2">
+                <span class="hs-arrow">←</span>
+                <div class="hs-msg-body">
+                  <strong>EncryptedExtensions + Certificate + CertificateVerify + Finished</strong>
+                  <div class="hs-detail">Server proves identity with cert chain + signature. All encrypted with handshake key.</div>
+                </div>
+              </div>
+            </div>
+            <div class="hs-step" id="hs-step-3">
+              <div class="hs-msg client-to-server encrypted" data-step="3">
+                <span class="hs-arrow">→</span>
+                <div class="hs-msg-body">
+                  <strong>Finished</strong>
+                  <div class="hs-detail">Client confirms it received and verified everything</div>
+                </div>
+              </div>
+              <div class="hs-derived">
+                <span class="hs-key-icon">🔒</span>
+                Application traffic keys derived — all subsequent data is AES-256-GCM encrypted
+              </div>
+            </div>
+          </div>
+          <div class="hs-party server">
+            <div class="hs-party-label">Server</div>
+            <div class="hs-party-icon">🖥️</div>
+          </div>
+        </div>
+        <div class="hs-roundtrip">
+          <strong>1 round trip</strong> to establish a fully encrypted, authenticated connection.
+          TLS 1.2 required 2 round trips; TLS 1.3 halved latency.
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section" id="code">
+      <h2>Code Examples</h2>
+
+      <CodeTabs
+        label="TLS 1.3 Clients & Servers"
+        rust={rustTls}
+        js={jsTls}
+        ts={tsTls}
+        csharp={csharpTls}
+        java={javaTls}
+        go={goTls}
+      />
+    </section>
+
+    <section class="content-section">
+      <h2>TLS Checklist for Production</h2>
+      <div class="checklist">
+        <label class="check-item"><input type="checkbox" /> Require TLS 1.3 minimum (disable TLS 1.0 and 1.1)</label>
+        <label class="check-item"><input type="checkbox" /> Set HSTS header: <code>Strict-Transport-Security: max-age=63072000; includeSubDomains</code></label>
+        <label class="check-item"><input type="checkbox" /> Use ECDHE cipher suites for forward secrecy</label>
+        <label class="check-item"><input type="checkbox" /> Automate certificate renewal (Let's Encrypt / ACME)</label>
+        <label class="check-item"><input type="checkbox" /> Enable OCSP stapling on your server</label>
+        <label class="check-item"><input type="checkbox" /> Disable compression (CRIME attack mitigation)</label>
+        <label class="check-item"><input type="checkbox" /> Test with SSL Labs (ssllabs.com/ssltest) — aim for A+</label>
+      </div>
+    </section>
+
+    <div class="next-page">
+      <span class="next-label">Back to start</span>
+      <a href="/" class="next-card">
+        <div class="next-card-text">
+          <div class="next-card-title">Return to all topics</div>
+          <div class="next-card-desc">You've covered the core modern cryptography stack. Explore post-quantum algorithms coming soon.</div>
+        </div>
+        <span class="next-arrow">→</span>
+      </a>
+    </div>
+
+  </AlgoLayout>
+</Base>
+
+<style>
+  .content-section { margin-bottom: 4rem; }
+  .content-section h2 { font-family: var(--font-display); font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .content-section p { font-size: 1rem; color: var(--ink-muted); line-height: 1.75; margin-bottom: 1rem; max-width: 72ch; }
+
+  .tls-stack { display: flex; flex-direction: column; gap: 0; border: 1.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; max-width: 680px; margin-top: 1.5rem; }
+  .tls-layer { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 0; padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--border); align-items: center; }
+  .tls-layer:last-child { border-bottom: none; }
+  .tls-layer.accent { background: oklch(97% 0.02 27); border-color: oklch(88% 0.06 27); }
+  .layer-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); }
+  .layer-algo { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; color: var(--ink); }
+  .layer-why { font-size: 0.825rem; color: var(--ink-muted); }
+
+  .playground { border: 1.5px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; background: var(--surface); margin: 1.5rem 0; }
+  .pg-header { background: var(--code-bg); padding: 0.875rem 1.25rem; display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid oklch(28% 0.025 260); }
+  .pg-title { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; color: oklch(88% 0.02 260); }
+  .hs-play-btn { background: var(--accent); color: white; border: none; border-radius: var(--radius-sm); padding: 0.35rem 0.875rem; font-size: 0.8rem; font-weight: 700; cursor: pointer; margin-left: auto; }
+  .hs-play-btn:hover { background: oklch(46% 0.22 27); }
+
+  .handshake-diagram { padding: 1.5rem; display: grid; grid-template-columns: 80px 1fr 80px; gap: 1rem; align-items: start; }
+  .hs-party { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding-top: 1rem; }
+  .hs-party-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-faint); }
+  .hs-party-icon { font-size: 2rem; }
+  .hs-timeline { display: flex; flex-direction: column; gap: 0.75rem; }
+  .hs-step { display: flex; flex-direction: column; gap: 0.5rem; }
+  .hs-msg { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem; border-radius: var(--radius); border: 1.5px solid var(--border); background: var(--paper-warm); opacity: 0.3; transition: opacity 0.5s; }
+  .hs-msg.visible { opacity: 1; }
+  .hs-msg.client-to-server { border-color: oklch(78% 0.1 240); }
+  .hs-msg.server-to-client { border-color: oklch(78% 0.1 140); }
+  .hs-msg.encrypted { border-style: dashed; }
+  .hs-arrow { font-size: 1.25rem; flex-shrink: 0; color: var(--accent); }
+  .hs-msg-body strong { font-size: 0.875rem; font-weight: 700; display: block; margin-bottom: 0.25rem; }
+  .hs-detail { font-size: 0.8rem; color: var(--ink-muted); line-height: 1.5; }
+  .hs-derived { display: flex; align-items: center; gap: 0.625rem; font-size: 0.8rem; color: oklch(35% 0.15 140); background: oklch(93% 0.08 140); border-radius: var(--radius); padding: 0.5rem 0.75rem; opacity: 0; transition: opacity 0.5s; }
+  .hs-derived.visible { opacity: 1; }
+  .hs-key-icon { font-size: 1rem; }
+  .hs-roundtrip { padding: 1rem 1.5rem; border-top: 1px solid var(--border); font-size: 0.9rem; color: var(--ink-muted); }
+  .hs-roundtrip strong { color: var(--ink); }
+
+  .checklist { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; }
+  .check-item { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 0.9375rem; cursor: pointer; }
+  .check-item code { font-size: 0.8rem; background: var(--border); padding: 0.1rem 0.4rem; border-radius: 3px; }
+  .check-item input[type="checkbox"] { margin-top: 2px; accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; }
+  .check-item:has(:checked) { color: var(--ink-faint); text-decoration: line-through; text-decoration-color: var(--ink-faint); }
+
+  .next-page { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+  .next-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-faint); display: block; margin-bottom: 0.75rem; }
+  .next-card { display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.5rem; background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); transition: border-color 0.15s, transform 0.15s; gap: 1rem; }
+  .next-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .next-card-title { font-weight: 700; font-size: 1rem; margin-bottom: 0.25rem; }
+  .next-card-desc { font-size: 0.875rem; color: var(--ink-muted); }
+  .next-arrow { font-size: 1.5rem; color: var(--accent); transition: transform 0.15s; }
+  .next-card:hover .next-arrow { transform: translateX(4px); }
+
+  @media (max-width: 700px) {
+    .tls-layer { grid-template-columns: 1fr; gap: 0.25rem; }
+    .handshake-diagram { grid-template-columns: 50px 1fr 50px; gap: 0.5rem; }
+    .hs-party-icon { font-size: 1.5rem; }
+  }
+</style>
+
+<script>
+const playBtn = document.getElementById('hs-play') as HTMLButtonElement;
+const steps = document.querySelectorAll('.hs-msg');
+const derived = document.querySelectorAll('.hs-derived');
+
+let animated = false;
+
+async function animate() {
+  if (animated) {
+    // Reset
+    steps.forEach(s => s.classList.remove('visible'));
+    derived.forEach(d => d.classList.remove('visible'));
+    animated = false;
+    playBtn.textContent = '▶ Animate';
+    return;
+  }
+
+  animated = true;
+  playBtn.textContent = '↺ Reset';
+
+  const msgs = Array.from(steps);
+  const ders = Array.from(derived);
+
+  for (let i = 0; i < msgs.length; i++) {
+    await new Promise(r => setTimeout(r, 700));
+    msgs[i].classList.add('visible');
+    if (i === 1 && ders[0]) {
+      await new Promise(r => setTimeout(r, 300));
+      ders[0].classList.add('visible');
+    }
+    if (i === 3 && ders[1]) {
+      await new Promise(r => setTimeout(r, 300));
+      ders[1].classList.add('visible');
+    }
+  }
+}
+
+playBtn.addEventListener('click', animate);
+</script>

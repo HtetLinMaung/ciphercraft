@@ -1,0 +1,641 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro';
+---
+<ToolLayout
+  title="Encrypt & Decrypt Text"
+  subtitle="Lock a message with a password. Only someone with the same password can unlock it — your message is protected with military-grade AES-256 encryption."
+>
+  <div class="tool-wrap">
+    <!-- Mode tabs -->
+    <div class="tabs" role="tablist">
+      <button class="tab active" id="tab-encrypt" role="tab" aria-selected="true" aria-controls="panel-encrypt">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.75"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        </svg>
+        Encrypt
+      </button>
+      <button class="tab" id="tab-decrypt" role="tab" aria-selected="false" aria-controls="panel-decrypt">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.75"/>
+          <path d="M7 11V7a5 5 0 0 1 9.9-1" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        </svg>
+        Decrypt
+      </button>
+    </div>
+
+    <!-- Encrypt panel -->
+    <div class="panel" id="panel-encrypt" role="tabpanel">
+      <div class="field">
+        <label class="label" for="enc-message">Your message</label>
+        <textarea class="textarea" id="enc-message" rows="5" placeholder="Type the message you want to lock..."></textarea>
+      </div>
+      <div class="field">
+        <label class="label" for="enc-passphrase">Password</label>
+        <div class="pass-wrap">
+          <input class="input" type="password" id="enc-passphrase" placeholder="Choose a strong password..." autocomplete="new-password" />
+          <button class="show-hide" data-target="enc-passphrase" title="Show / hide">
+            <svg class="eye-show" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" stroke-width="1.75"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75"/></svg>
+            <svg class="eye-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p class="field-hint">This password is the key to your message. Don't lose it — there's no way to recover it.</p>
+      </div>
+      <div class="field">
+        <label class="label">Algorithm</label>
+        <div class="algo-group" role="group">
+          <button class="algo-btn active" data-algo="256" data-keylen="256">
+            AES-256-GCM
+            <span class="algo-tag">Recommended</span>
+          </button>
+          <button class="algo-btn" data-algo="192" data-keylen="192">
+            AES-192-GCM
+            <span class="algo-tag">Middle</span>
+          </button>
+          <button class="algo-btn" data-algo="128" data-keylen="128">
+            AES-128-GCM
+            <span class="algo-tag">Faster</span>
+          </button>
+        </div>
+        <p class="field-hint" id="algo-hint">256-bit key — stronger, best for long-term secrets.</p>
+      </div>
+      <button class="btn-action" id="btn-encrypt">
+        <span class="btn-lock-icon" id="enc-lock-icon">🔐</span>
+        Lock message
+      </button>
+      <div class="result success hidden" id="enc-result">
+        <div class="result-label">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+          Encrypted message — safe to share
+        </div>
+        <textarea class="output-box" id="enc-output" readonly rows="4"></textarea>
+        <button class="btn-copy" data-copy="enc-output">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.75"/></svg>
+          Copy encrypted text
+        </button>
+        <p class="result-tip">Share this text with anyone. Only someone with your password can read the original message.</p>
+      </div>
+      <div class="result error hidden" id="enc-error">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.75"/><line x1="15" y1="9" x2="9" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><line x1="9" y1="9" x2="15" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+        <span id="enc-error-msg">Something went wrong. Please try again.</span>
+      </div>
+    </div>
+
+    <!-- Decrypt panel -->
+    <div class="panel hidden" id="panel-decrypt" role="tabpanel">
+      <div class="field">
+        <label class="label" for="dec-ciphertext">Encrypted message</label>
+        <textarea class="textarea" id="dec-ciphertext" rows="4" placeholder="Paste the encrypted text here..."></textarea>
+      </div>
+      <div class="field">
+        <label class="label" for="dec-passphrase">Password</label>
+        <div class="pass-wrap">
+          <input class="input" type="password" id="dec-passphrase" placeholder="Enter the password used to lock it..." autocomplete="current-password" />
+          <button class="show-hide" data-target="dec-passphrase" title="Show / hide">
+            <svg class="eye-show" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" stroke-width="1.75"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75"/></svg>
+            <svg class="eye-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+      <button class="btn-action" id="btn-decrypt">
+        <span id="dec-lock-icon">🔓</span>
+        Unlock message
+      </button>
+      <div class="result success hidden" id="dec-result">
+        <div class="result-label">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.75"/></svg>
+          Decrypted message
+        </div>
+        <textarea class="output-box" id="dec-output" readonly rows="4"></textarea>
+        <button class="btn-copy" data-copy="dec-output">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.75"/></svg>
+          Copy message
+        </button>
+      </div>
+      <div class="result error hidden" id="dec-error">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.75"/><line x1="15" y1="9" x2="9" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><line x1="9" y1="9" x2="15" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+        <span id="dec-error-msg">Wrong password or corrupted message. Double-check your password and try again.</span>
+      </div>
+    </div>
+
+    <!-- How it works -->
+    <details class="explainer">
+      <summary>How does this work?</summary>
+      <div class="explainer-body">
+        <div class="explainer-section">
+          <div class="explainer-label">What it does</div>
+          <p>Encrypts your message so only someone with the correct password can read it. The output is safe to copy, share, or store anywhere.</p>
+        </div>
+        <div class="explainer-section">
+          <div class="explainer-label">The algorithm</div>
+          <p><strong>AES-GCM</strong> (Galois/Counter Mode) is an authenticated encryption cipher — it both encrypts <em>and</em> detects any tampering. Your password is stretched into a cryptographic key using <strong>PBKDF2</strong> with 600,000 rounds of SHA-256, making brute-force attacks extremely slow.</p>
+        </div>
+        <div class="explainer-section">
+          <div class="explainer-label">AES-128 vs AES-256</div>
+          <p><strong>AES-128</strong> uses a 128-bit key — fastest, still considered secure against all known attacks. <strong>AES-192</strong> uses a 192-bit key — a middle ground that is rarely used in practice. <strong>AES-256</strong> uses a 256-bit key — strongest, recommended for long-term secrets. All three are used by governments and financial institutions worldwide.</p>
+        </div>
+        <div class="explainer-section">
+          <div class="explainer-label">Output format</div>
+          <p>A single Base64 string containing the algorithm, random salt, IV, and ciphertext packed together — everything needed to decrypt later, nothing more.</p>
+        </div>
+      </div>
+    </details>
+  </div>
+</ToolLayout>
+
+<style>
+.tool-wrap { display: flex; flex-direction: column; gap: 1.5rem; }
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 0.375rem;
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.375rem;
+}
+.tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius);
+  border: none;
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.tab.active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.tab:not(.active):hover { background: var(--border); color: var(--ink); }
+
+/* Panel */
+.panel { display: flex; flex-direction: column; gap: 1.25rem; }
+.panel.hidden { display: none; }
+
+/* Field */
+.field { display: flex; flex-direction: column; gap: 0.5rem; }
+.label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.field-hint {
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+.textarea, .input {
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  color: var(--ink);
+  width: 100%;
+  transition: border-color 0.15s;
+  resize: vertical;
+  line-height: 1.6;
+}
+.textarea:focus, .input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px oklch(52% 0.22 27 / 0.1);
+}
+.pass-wrap { position: relative; }
+.pass-wrap .input { padding-right: 2.75rem; }
+.show-hide {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--ink-muted);
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+}
+.show-hide:hover { color: var(--ink); }
+
+/* Action button */
+.btn-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 0.875rem 1.75rem;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+  width: 100%;
+}
+.btn-action:hover {
+  background: oklch(46% 0.22 27);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px oklch(52% 0.22 27 / 0.3);
+}
+.btn-action:active { transform: translateY(0); }
+.btn-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Results */
+.result {
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  animation: slideUp 0.25s ease-out;
+}
+.result.hidden { display: none; }
+.result.success {
+  background: oklch(95% 0.06 140);
+  border: 1.5px solid oklch(80% 0.1 140);
+}
+.result.error {
+  background: oklch(95% 0.05 15);
+  border: 1.5px solid oklch(80% 0.1 15);
+  color: oklch(35% 0.15 15);
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.result-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: oklch(35% 0.15 140);
+}
+.output-box {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  background: var(--surface);
+  border: 1.5px solid oklch(80% 0.1 140);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  color: var(--ink);
+  width: 100%;
+  resize: none;
+  line-height: 1.6;
+}
+.btn-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: oklch(35% 0.15 140);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 0.5rem 1rem;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+  align-self: flex-start;
+}
+.btn-copy:hover { background: oklch(28% 0.15 140); }
+.result-tip {
+  font-size: 0.8125rem;
+  color: oklch(35% 0.12 140);
+  line-height: 1.5;
+}
+
+/* Algorithm selector */
+.algo-group {
+  display: flex;
+  gap: 0.5rem;
+}
+.algo-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.algo-btn:hover { border-color: var(--accent); color: var(--ink); }
+.algo-btn.active {
+  border-color: var(--accent);
+  background: oklch(97% 0.04 27);
+  color: var(--accent);
+  font-weight: 600;
+}
+.algo-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.1rem 0.4rem;
+  border-radius: 99px;
+  background: var(--border);
+  color: var(--ink-muted);
+}
+.algo-btn.active .algo-tag {
+  background: oklch(88% 0.08 27);
+  color: var(--accent);
+}
+
+/* Explainer */
+.explainer {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.25rem;
+}
+.explainer summary {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.explainer summary::before {
+  content: '?';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--border);
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.explainer[open] summary { color: var(--ink); margin-bottom: 1rem; }
+.explainer-body { display: flex; flex-direction: column; gap: 0.875rem; }
+.explainer-section {}
+.explainer-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  margin-bottom: 0.25rem;
+}
+.explainer p {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  line-height: 1.7;
+  margin: 0;
+}
+.explainer strong { color: var(--ink); }
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>
+
+<script>
+// ── Tab switching ──────────────────────────────────────────────────────────
+const tabEncrypt = document.getElementById('tab-encrypt')!;
+const tabDecrypt = document.getElementById('tab-decrypt')!;
+const panelEncrypt = document.getElementById('panel-encrypt')!;
+const panelDecrypt = document.getElementById('panel-decrypt')!;
+
+tabEncrypt.addEventListener('click', () => {
+  tabEncrypt.classList.add('active');
+  tabDecrypt.classList.remove('active');
+  panelEncrypt.classList.remove('hidden');
+  panelDecrypt.classList.add('hidden');
+  tabEncrypt.setAttribute('aria-selected', 'true');
+  tabDecrypt.setAttribute('aria-selected', 'false');
+});
+tabDecrypt.addEventListener('click', () => {
+  tabDecrypt.classList.add('active');
+  tabEncrypt.classList.remove('active');
+  panelDecrypt.classList.remove('hidden');
+  panelEncrypt.classList.add('hidden');
+  tabDecrypt.setAttribute('aria-selected', 'true');
+  tabEncrypt.setAttribute('aria-selected', 'false');
+});
+
+// ── Show/hide password toggles ─────────────────────────────────────────────
+document.querySelectorAll<HTMLButtonElement>('.show-hide').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = document.getElementById(btn.dataset.target!) as HTMLInputElement;
+    const eyeShow = btn.querySelector('.eye-show') as HTMLElement;
+    const eyeHide = btn.querySelector('.eye-hide') as HTMLElement;
+    if (target.type === 'password') {
+      target.type = 'text';
+      eyeShow.style.display = 'none';
+      eyeHide.style.display = '';
+    } else {
+      target.type = 'password';
+      eyeShow.style.display = '';
+      eyeHide.style.display = 'none';
+    }
+  });
+});
+
+// ── Copy buttons ───────────────────────────────────────────────────────────
+document.querySelectorAll<HTMLButtonElement>('.btn-copy').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const target = document.getElementById(btn.dataset.copy!) as HTMLTextAreaElement;
+    await navigator.clipboard.writeText(target.value);
+    const orig = btn.innerHTML;
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.innerHTML = orig; }, 2000);
+  });
+});
+
+// ── Algorithm selector ─────────────────────────────────────────────────────
+let selectedKeyLen = 256;
+const algoHint = document.getElementById('algo-hint')!;
+const algoHints: Record<number, string> = {
+  256: '256-bit key — strongest, best for long-term secrets.',
+  192: '192-bit key — middle ground between speed and strength, rarely needed in practice.',
+  128: '128-bit key — faster, still extremely secure against all known attacks.',
+};
+document.querySelectorAll<HTMLButtonElement>('.algo-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedKeyLen = parseInt(btn.dataset.keylen!);
+    algoHint.textContent = algoHints[selectedKeyLen];
+  });
+});
+
+// ── Crypto helpers ─────────────────────────────────────────────────────────
+const PBKDF2_ITERS = 600_000;
+
+async function deriveKey(passphrase: string, salt: Uint8Array, keyLen: number): Promise<CryptoKey> {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERS, hash: 'SHA-256' },
+    baseKey,
+    { name: 'AES-GCM', length: keyLen },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+function toB64(buf: Uint8Array): string {
+  return btoa(String.fromCharCode(...buf));
+}
+function fromB64(str: string): Uint8Array {
+  return Uint8Array.from(atob(str), c => c.charCodeAt(0));
+}
+
+// Pack format: keyLen(1 byte) + salt(16) + iv(12) + ciphertext
+async function encryptText(message: string, passphrase: string, keyLen: number): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(passphrase, salt, keyLen);
+  const enc = new TextEncoder();
+  const cipherbuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(message));
+  const cipherBytes = new Uint8Array(cipherbuf);
+  const packed = new Uint8Array(1 + 16 + 12 + cipherBytes.length);
+  packed[0] = keyLen === 128 ? 128 : 256;
+  packed.set(salt, 1);
+  packed.set(iv, 17);
+  packed.set(cipherBytes, 29);
+  return toB64(packed);
+}
+
+async function decryptText(b64: string, passphrase: string): Promise<string> {
+  const packed = fromB64(b64.trim());
+  // Support new format (first byte = keyLen) and old format (no keyLen prefix → 256)
+  let keyLen: number, salt: Uint8Array, iv: Uint8Array, cipherBytes: Uint8Array;
+  if (packed[0] === 128 || packed[0] === 192 || packed[0] === 256) {
+    keyLen = packed[0];
+    salt = packed.slice(1, 17);
+    iv = packed.slice(17, 29);
+    cipherBytes = packed.slice(29);
+  } else {
+    keyLen = 256;
+    salt = packed.slice(0, 16);
+    iv = packed.slice(16, 28);
+    cipherBytes = packed.slice(28);
+  }
+  const key = await deriveKey(passphrase, salt, keyLen);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBytes);
+  return new TextDecoder().decode(plain);
+}
+
+// ── Encrypt action ─────────────────────────────────────────────────────────
+const btnEncrypt = document.getElementById('btn-encrypt') as HTMLButtonElement;
+const encResult = document.getElementById('enc-result')!;
+const encError = document.getElementById('enc-error')!;
+const encErrorMsg = document.getElementById('enc-error-msg')!;
+const encOutput = document.getElementById('enc-output') as HTMLTextAreaElement;
+const encLockIcon = document.getElementById('enc-lock-icon')!;
+
+btnEncrypt.addEventListener('click', async () => {
+  const message = (document.getElementById('enc-message') as HTMLTextAreaElement).value.trim();
+  const passphrase = (document.getElementById('enc-passphrase') as HTMLInputElement).value;
+
+  encResult.classList.add('hidden');
+  encError.classList.add('hidden');
+
+  if (!message) { showEncError('Please enter a message to encrypt.'); return; }
+  if (!passphrase) { showEncError('Please enter a password.'); return; }
+
+  btnEncrypt.disabled = true;
+  encLockIcon.textContent = '⏳';
+  btnEncrypt.querySelector('span + *')?.remove();
+
+  try {
+    const encrypted = await encryptText(message, passphrase, selectedKeyLen);
+    encOutput.value = encrypted;
+    encResult.classList.remove('hidden');
+    encLockIcon.textContent = '✅';
+    setTimeout(() => { encLockIcon.textContent = '🔐'; }, 1500);
+  } catch {
+    showEncError('Encryption failed. Please try again.');
+    encLockIcon.textContent = '🔐';
+  } finally {
+    btnEncrypt.disabled = false;
+  }
+});
+
+function showEncError(msg: string) {
+  encErrorMsg.textContent = msg;
+  encError.classList.remove('hidden');
+}
+
+// ── Decrypt action ─────────────────────────────────────────────────────────
+const btnDecrypt = document.getElementById('btn-decrypt') as HTMLButtonElement;
+const decResult = document.getElementById('dec-result')!;
+const decError = document.getElementById('dec-error')!;
+const decErrorMsg = document.getElementById('dec-error-msg')!;
+const decOutput = document.getElementById('dec-output') as HTMLTextAreaElement;
+const decLockIcon = document.getElementById('dec-lock-icon')!;
+
+btnDecrypt.addEventListener('click', async () => {
+  const ciphertext = (document.getElementById('dec-ciphertext') as HTMLTextAreaElement).value.trim();
+  const passphrase = (document.getElementById('dec-passphrase') as HTMLInputElement).value;
+
+  decResult.classList.add('hidden');
+  decError.classList.add('hidden');
+
+  if (!ciphertext) { showDecError('Please paste the encrypted message.'); return; }
+  if (!passphrase) { showDecError('Please enter the password.'); return; }
+
+  btnDecrypt.disabled = true;
+  decLockIcon.textContent = '⏳';
+
+  try {
+    const decrypted = await decryptText(ciphertext, passphrase);
+    decOutput.value = decrypted;
+    decResult.classList.remove('hidden');
+    decLockIcon.textContent = '✅';
+    setTimeout(() => { decLockIcon.textContent = '🔓'; }, 1500);
+  } catch {
+    showDecError('Wrong password or corrupted message. Double-check your password and try again.');
+    decLockIcon.textContent = '🔓';
+  } finally {
+    btnDecrypt.disabled = false;
+  }
+});
+
+function showDecError(msg: string) {
+  decErrorMsg.textContent = msg;
+  decError.classList.remove('hidden');
+}
+</script>

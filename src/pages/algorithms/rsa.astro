@@ -1,0 +1,613 @@
+---
+import Base from '../../layouts/Base.astro';
+import AlgoLayout from '../../components/AlgoLayout.astro';
+import CodeTabs from '../../components/CodeTabs.astro';
+
+const rustRsa = `// Cargo.toml:
+// [dependencies]
+// rsa = { version = "0.9", features = ["sha2"] }
+// rand = "0.8"
+
+use rsa::{
+    pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding},
+    Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey,
+    oaep::Oaep,
+    sha2::Sha256,
+};
+use rand::rngs::OsRng;
+
+fn main() {
+    // Generate a 2048-bit RSA key pair
+    let mut rng = OsRng;
+    let bits = 2048;
+    let private_key = RsaPrivateKey::new(&mut rng, bits).expect("key generation failed");
+    let public_key = RsaPublicKey::from(&private_key);
+
+    // Encrypt with OAEP + SHA-256 (recommended)
+    let message = b"Secret data — max ~190 bytes for RSA-2048-OAEP-SHA256";
+    let encrypted = public_key
+        .encrypt(&mut rng, Oaep::new::<Sha256>(), message)
+        .expect("encryption failed");
+
+    // Decrypt
+    let decrypted = private_key
+        .decrypt(Oaep::new::<Sha256>(), &encrypted)
+        .expect("decryption failed");
+
+    println!("Decrypted: {}", std::str::from_utf8(&decrypted).unwrap());
+
+    // --- Digital Signatures ---
+    use rsa::pss::{BlindedSigningKey, VerifyingKey, Signature};
+    use rsa::signature::{RandomizedSigner, Verifier};
+
+    let signing_key = BlindedSigningKey::<Sha256>::new(private_key.clone());
+    let verifying_key = VerifyingKey::<Sha256>::new(public_key.clone());
+
+    let sig: Signature = signing_key.sign_with_rng(&mut rng, message);
+    verifying_key.verify(message, &sig).expect("verification failed");
+    println!("Signature verified!");
+}`;
+
+const jsRsa = `// Node.js built-in crypto — RSA-OAEP encryption + PSS signatures
+import { generateKeyPair, publicEncrypt, privateDecrypt, createSign, createVerify } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const genKeyPair = promisify(generateKeyPair);
+
+// Generate RSA-2048 key pair
+const { publicKey, privateKey } = await genKeyPair('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding:  { type: 'spki',  format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+});
+
+// ── Encrypt (OAEP) ──────────────────────────────────────────────────────────
+// RSA-OAEP is only suitable for small payloads (keys, tokens, etc.)
+// For large data, encrypt with AES then encrypt the AES key with RSA.
+const message = Buffer.from('Secret payload — keep it small!');
+const encrypted = publicEncrypt(
+  { key: publicKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+  message
+);
+
+const decrypted = privateDecrypt(
+  { key: privateKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+  encrypted
+);
+console.log('Decrypted:', decrypted.toString());
+
+// ── Sign (RSA-PSS) ──────────────────────────────────────────────────────────
+const data = Buffer.from('Data to sign');
+const sign = createSign('SHA256');
+sign.update(data);
+const signature = sign.sign({ key: privateKey, dsaEncoding: 'der' });
+
+const verify = createVerify('SHA256');
+verify.update(data);
+const valid = verify.verify({ key: publicKey, dsaEncoding: 'der' }, signature);
+console.log('Signature valid:', valid);`;
+
+const tsRsa = `// TypeScript — Web Crypto API (browser or Node 18+)
+// RSA-OAEP encryption and RSA-PSS signatures
+
+// ── Key generation ──────────────────────────────────────────────────────────
+const { publicKey, privateKey } = await crypto.subtle.generateKey(
+  {
+    name: 'RSA-OAEP',
+    modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]), // 65537
+    hash: 'SHA-256',
+  },
+  true,  // extractable
+  ['encrypt', 'decrypt']
+);
+
+// ── Encrypt / Decrypt ───────────────────────────────────────────────────────
+const plaintext = new TextEncoder().encode('Secret message');
+const ciphertext = await crypto.subtle.encrypt(
+  { name: 'RSA-OAEP' },
+  publicKey,
+  plaintext
+);
+
+const decrypted = await crypto.subtle.decrypt(
+  { name: 'RSA-OAEP' },
+  privateKey,
+  ciphertext
+);
+console.log('Decrypted:', new TextDecoder().decode(decrypted));
+
+// ── Signatures (RSA-PSS) ────────────────────────────────────────────────────
+const { publicKey: sigPub, privateKey: sigPriv } = await crypto.subtle.generateKey(
+  {
+    name: 'RSA-PSS',
+    modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]),
+    hash: 'SHA-256',
+  },
+  true,
+  ['sign', 'verify']
+);
+
+const data    = new TextEncoder().encode('Data to sign');
+const sig     = await crypto.subtle.sign({ name: 'RSA-PSS', saltLength: 32 }, sigPriv, data);
+const isValid = await crypto.subtle.verify({ name: 'RSA-PSS', saltLength: 32 }, sigPub, sig, data);
+console.log('Valid:', isValid);`;
+
+const csharpRsa = `// .NET 6+ — RSA built into System.Security.Cryptography
+using System.Security.Cryptography;
+using System.Text;
+
+// ── Generate key pair ───────────────────────────────────────────────────────
+using var rsa = RSA.Create(2048);
+var publicKeyPem  = rsa.ExportSubjectPublicKeyInfoPem();
+var privateKeyPem = rsa.ExportPkcs8PrivateKeyPem();
+
+// ── Encrypt / Decrypt (OAEP-SHA256) ────────────────────────────────────────
+var message   = Encoding.UTF8.GetBytes("Secret message");
+var encrypted = rsa.Encrypt(message, RSAEncryptionPadding.OaepSHA256);
+var decrypted = rsa.Decrypt(encrypted, RSAEncryptionPadding.OaepSHA256);
+
+Console.WriteLine("Decrypted: " + Encoding.UTF8.GetString(decrypted));
+
+// ── Sign / Verify (PSS) ─────────────────────────────────────────────────────
+var data      = Encoding.UTF8.GetBytes("Data to sign");
+var signature = rsa.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
+var isValid   = rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
+Console.WriteLine("Signature valid: " + isValid);
+
+// ── Hybrid encryption (recommended for large payloads) ──────────────────────
+// 1. Generate AES-256 key
+var aesKey = RandomNumberGenerator.GetBytes(32);
+
+// 2. Encrypt the AES key with the recipient's RSA public key
+var encryptedAesKey = rsa.Encrypt(aesKey, RSAEncryptionPadding.OaepSHA256);
+
+// 3. Encrypt the payload with AES-GCM using aesKey
+// ... (see AES section for the encryption call)`;
+
+const javaRsa = `// Java 11+ — java.security + javax.crypto
+import java.security.*;
+import javax.crypto.*;
+import javax.crypto.spec.*;
+import java.util.Base64;
+
+public class RsaExample {
+    public static void main(String[] args) throws Exception {
+        // ── Generate 2048-bit key pair ──────────────────────────────────────
+        KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
+        gen.initialize(2048, new SecureRandom());
+        KeyPair pair = gen.generateKeyPair();
+
+        // ── Encrypt / Decrypt (OAEP-SHA256) ────────────────────────────────
+        Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+        cipher.init(Cipher.ENCRYPT_MODE, pair.getPublic());
+        byte[] encrypted = cipher.doFinal("Secret message".getBytes());
+
+        cipher.init(Cipher.DECRYPT_MODE, pair.getPrivate());
+        byte[] decrypted = cipher.doFinal(encrypted);
+        System.out.println("Decrypted: " + new String(decrypted));
+
+        // ── Sign / Verify (SHA256withRSA / PSS) ─────────────────────────────
+        byte[] data = "Data to sign".getBytes();
+
+        Signature sign = Signature.getInstance("SHA256withRSA");
+        sign.initSign(pair.getPrivate());
+        sign.update(data);
+        byte[] signature = sign.sign();
+
+        Signature verify = Signature.getInstance("SHA256withRSA");
+        verify.initVerify(pair.getPublic());
+        verify.update(data);
+        System.out.println("Valid: " + verify.verify(signature));
+    }
+}`;
+
+const goRsa = `// Go standard library — crypto/rsa
+package main
+
+import (
+    "crypto"
+    "crypto/rand"
+    "crypto/rsa"
+    "crypto/sha256"
+    "fmt"
+)
+
+func main() {
+    // ── Generate 2048-bit key pair ──────────────────────────────────────────
+    privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+    if err != nil { panic(err) }
+    publicKey := &privateKey.PublicKey
+
+    // ── Encrypt / Decrypt (OAEP-SHA256) ────────────────────────────────────
+    message   := []byte("Secret message")
+    label     := []byte("") // optional label for OAEP
+    hash      := sha256.New()
+
+    ciphertext, err := rsa.EncryptOAEP(hash, rand.Reader, publicKey, message, label)
+    if err != nil { panic(err) }
+
+    plaintext, err := rsa.DecryptOAEP(hash, rand.Reader, privateKey, ciphertext, label)
+    if err != nil { panic(err) }
+    fmt.Println("Decrypted:", string(plaintext))
+
+    // ── Sign / Verify (PSS) ─────────────────────────────────────────────────
+    data   := []byte("Data to sign")
+    hashed := sha256.Sum256(data)
+
+    signature, err := rsa.SignPSS(rand.Reader, privateKey, crypto.SHA256, hashed[:], nil)
+    if err != nil { panic(err) }
+
+    err = rsa.VerifyPSS(publicKey, crypto.SHA256, hashed[:], signature, nil)
+    fmt.Println("Signature valid:", err == nil)
+}`;
+---
+
+<Base title="RSA — Public-Key Encryption">
+  <AlgoLayout
+    title="RSA"
+    subtitle="Public-Key Encryption & Signatures"
+    tag="Asymmetric"
+    difficulty="Intermediate"
+    description="RSA lets two parties communicate securely without a pre-shared secret. One party holds a private key; they publish the public key. Anyone can encrypt with it, but only the holder can decrypt."
+  >
+
+    <nav slot="toc" class="toc">
+      <div class="toc-label">On this page</div>
+      <ul>
+        <li><a href="#how-rsa-works">How RSA works</a></li>
+        <li><a href="#padding">Padding — OAEP vs PKCS1</a></li>
+        <li><a href="#playground">Interactive Playground</a></li>
+        <li><a href="#code">Code examples</a></li>
+        <li><a href="#hybrid">Hybrid encryption</a></li>
+        <li><a href="#when-not">When NOT to use RSA</a></li>
+      </ul>
+    </nav>
+
+    <section class="content-section" id="how-rsa-works">
+      <h2>How RSA works</h2>
+      <p>RSA is built on the mathematical difficulty of factoring the product of two large primes. The <strong>public key</strong> is the product; the <strong>private key</strong> is derived from the factors.</p>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <div class="concept-icon">🔓</div>
+          <h4>Public key</h4>
+          <p>Share this freely. Used to <strong>encrypt</strong> messages and <strong>verify</strong> signatures. Anyone can have it.</p>
+        </div>
+        <div class="concept-card">
+          <div class="concept-icon">🔐</div>
+          <h4>Private key</h4>
+          <p>Keep this secret. Used to <strong>decrypt</strong> messages and <strong>sign</strong> data. Never transmit it.</p>
+        </div>
+        <div class="concept-card">
+          <div class="concept-icon">📏</div>
+          <h4>Key size</h4>
+          <p>Use <strong>2048 bits</strong> minimum, <strong>4096 bits</strong> for long-term data. 1024-bit is broken.</p>
+        </div>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-icon">💡</div>
+        <div>
+          <strong>RSA is slow.</strong> It's typically used to encrypt a small symmetric key (like an AES key), which then encrypts the actual data.
+          This pattern is called <em>hybrid encryption</em>.
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section" id="padding">
+      <h2>Padding — OAEP vs PKCS#1 v1.5</h2>
+      <p>Raw RSA (textbook RSA) is insecure. You must use a padding scheme.</p>
+
+      <div class="comparison-table">
+        <div class="ct-header">
+          <div class="ct-col">Scheme</div>
+          <div class="ct-col">Safe?</div>
+          <div class="ct-col">Use for</div>
+          <div class="ct-col">Notes</div>
+        </div>
+        <div class="ct-row recommended">
+          <div class="ct-col"><code>OAEP-SHA256</code></div>
+          <div class="ct-col"><span class="yes">Yes ✓</span></div>
+          <div class="ct-col">Encryption</div>
+          <div class="ct-col"><span class="badge-good">Use this</span></div>
+        </div>
+        <div class="ct-row recommended">
+          <div class="ct-col"><code>RSA-PSS</code></div>
+          <div class="ct-col"><span class="yes">Yes ✓</span></div>
+          <div class="ct-col">Signatures</div>
+          <div class="ct-col"><span class="badge-good">Use this</span></div>
+        </div>
+        <div class="ct-row">
+          <div class="ct-col"><code>PKCS#1 v1.5</code></div>
+          <div class="ct-col"><span class="warn">Risky</span></div>
+          <div class="ct-col">Legacy</div>
+          <div class="ct-col"><span class="badge-warn">Bleichenbacher attack</span></div>
+        </div>
+        <div class="ct-row">
+          <div class="ct-col"><code>Raw RSA</code></div>
+          <div class="ct-col"><span class="danger">No</span></div>
+          <div class="ct-col">Never</div>
+          <div class="ct-col"><span class="badge-bad">Textbook only</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Playground -->
+    <section class="content-section" id="playground">
+      <h2>Interactive Playground</h2>
+      <p>Generate an RSA key pair and sign/verify a message — all in your browser using the Web Crypto API.</p>
+
+      <div class="playground">
+        <div class="pg-header">
+          <span class="pg-title">RSA-PSS Sign & Verify</span>
+          <span class="pg-badge">Web Crypto API</span>
+        </div>
+        <div class="pg-body-rsa">
+          <div class="pg-section-label">Message to sign</div>
+          <textarea id="rsa-msg" class="pg-textarea" rows="3">This document is authentic and unmodified.</textarea>
+
+          <div class="pg-key-status" id="rsa-key-status">
+            <span class="key-status-dot generating"></span>
+            <span id="rsa-key-label">Generating RSA-2048 key pair…</span>
+          </div>
+
+          <div class="pg-actions-row">
+            <button id="rsa-sign-btn" class="pg-btn-primary" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Sign
+            </button>
+            <button id="rsa-verify-btn" class="pg-btn-secondary" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Verify
+            </button>
+            <button id="rsa-tamper-btn" class="pg-btn-danger" disabled>Tamper message</button>
+          </div>
+
+          <div id="rsa-sig-display" style="display:none" class="sig-display">
+            <div class="pg-section-label">Signature (Base64)</div>
+            <code id="rsa-sig-code" class="sig-code"></code>
+          </div>
+
+          <div id="rsa-result" style="display:none" class="pg-verify-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Code -->
+    <section class="content-section" id="code">
+      <h2>Code Examples</h2>
+
+      <CodeTabs
+        label="RSA-OAEP Encryption + RSA-PSS Signatures"
+        rust={rustRsa}
+        js={jsRsa}
+        ts={tsRsa}
+        csharp={csharpRsa}
+        java={javaRsa}
+        go={goRsa}
+      />
+    </section>
+
+    <!-- Hybrid encryption -->
+    <section class="content-section" id="hybrid">
+      <h2>Hybrid Encryption</h2>
+      <p>RSA can only encrypt ~190 bytes for a 2048-bit key. For real files or messages, use <strong>hybrid encryption</strong>:</p>
+
+      <div class="flow-diagram">
+        <div class="flow-step">
+          <div class="flow-num">1</div>
+          <div class="flow-text">Generate a random AES-256 key (32 bytes)</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step">
+          <div class="flow-num">2</div>
+          <div class="flow-text">Encrypt your data with AES-256-GCM using that key</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step">
+          <div class="flow-num">3</div>
+          <div class="flow-text">Encrypt the AES key with the recipient's RSA public key</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step">
+          <div class="flow-num">4</div>
+          <div class="flow-text">Send: encrypted AES key + AES ciphertext</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step">
+          <div class="flow-num">5</div>
+          <div class="flow-text">Recipient decrypts AES key with their private RSA key, then decrypts data with AES</div>
+        </div>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-icon">💡</div>
+        <div>This is exactly how TLS works — RSA (or ECDH) establishes the shared key, then AES encrypts the actual traffic.</div>
+      </div>
+    </section>
+
+    <!-- When not to use -->
+    <section class="content-section" id="when-not">
+      <h2>When NOT to use RSA</h2>
+
+      <div class="pitfall-list">
+        <div class="pitfall warn">
+          <div class="pitfall-header"><span class="pitfall-icon">⚠️</span><strong>For key exchange in new protocols</strong></div>
+          <p>Prefer ECDH (X25519). It's faster, has smaller keys, and provides forward secrecy when used with ephemeral keys.</p>
+        </div>
+        <div class="pitfall warn">
+          <div class="pitfall-header"><span class="pitfall-icon">⚠️</span><strong>When you need forward secrecy</strong></div>
+          <p>Static RSA key exchange doesn't provide forward secrecy — if the private key is ever compromised, past sessions can be decrypted. Use ECDHE.</p>
+        </div>
+        <div class="pitfall warn">
+          <div class="pitfall-header"><span class="pitfall-icon">⚠️</span><strong>For password hashing</strong></div>
+          <p>RSA is not a KDF. Use Argon2id, bcrypt, or scrypt for passwords.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="next-page">
+      <span class="next-label">Up next</span>
+      <a href="/algorithms/ecc" class="next-card">
+        <div class="next-card-text">
+          <div class="next-card-title">ECC & Ed25519 — Elliptic Curve Cryptography</div>
+          <div class="next-card-desc">Smaller keys, faster operations, and better security properties than RSA for most modern use cases.</div>
+        </div>
+        <span class="next-arrow">→</span>
+      </a>
+    </div>
+
+  </AlgoLayout>
+</Base>
+
+<style>
+  .content-section { margin-bottom: 4rem; }
+  .content-section h2 { font-family: var(--font-display); font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .content-section p { font-size: 1rem; color: var(--ink-muted); line-height: 1.75; margin-bottom: 1rem; max-width: 72ch; }
+
+  .concept-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.5rem; }
+  .concept-card { background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; }
+  .concept-icon { font-size: 1.5rem; margin-bottom: 0.625rem; }
+  .concept-card h4 { font-weight: 700; font-size: 0.9375rem; margin-bottom: 0.375rem; }
+  .concept-card p { font-size: 0.875rem; color: var(--ink-muted); line-height: 1.65; margin: 0; }
+
+  .comparison-table { border: 1.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin: 1.5rem 0; font-size: 0.875rem; }
+  .ct-header, .ct-row { display: grid; grid-template-columns: 1.2fr 0.6fr 0.8fr 1.4fr; }
+  .ct-header { background: var(--paper-warm); border-bottom: 1.5px solid var(--border); }
+  .ct-col { padding: 0.75rem 1rem; border-right: 1px solid var(--border); display: flex; align-items: center; }
+  .ct-col:last-child { border-right: none; }
+  .ct-header .ct-col { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); }
+  .ct-row { border-top: 1px solid var(--border); }
+  .ct-row.recommended { background: oklch(97% 0.012 140); }
+  .ct-row code { font-family: var(--font-mono); font-size: 0.8rem; }
+  .yes { color: oklch(40% 0.15 140); font-weight: 700; }
+  .warn { color: oklch(45% 0.18 55); font-weight: 600; font-size: 0.8rem; }
+  .danger { color: oklch(45% 0.2 15); font-weight: 600; font-size: 0.8rem; }
+  .badge-good { background: oklch(88% 0.1 140); color: oklch(30% 0.15 140); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+  .badge-warn { background: oklch(92% 0.1 55); color: oklch(38% 0.18 55); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+  .badge-bad { background: oklch(92% 0.08 15); color: oklch(38% 0.2 15); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+
+  .callout { display: flex; gap: 0.875rem; padding: 1rem 1.25rem; border-radius: var(--radius-lg); margin: 1.25rem 0; font-size: 0.9375rem; line-height: 1.65; }
+  .callout.info { background: oklch(94% 0.06 195); border: 1.5px solid oklch(84% 0.1 195); color: oklch(25% 0.08 195); }
+  .callout-icon { font-size: 1.1rem; flex-shrink: 0; }
+  .callout strong { font-weight: 700; }
+
+  /* Playground */
+  .playground { border: 1.5px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; background: var(--surface); margin: 1.5rem 0; }
+  .pg-header { background: var(--code-bg); padding: 0.875rem 1.25rem; display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid oklch(28% 0.025 260); }
+  .pg-title { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; color: oklch(88% 0.02 260); }
+  .pg-badge { font-size: 0.6875rem; background: oklch(30% 0.04 195); color: oklch(78% 0.12 195); padding: 0.2rem 0.6rem; border-radius: 99px; font-weight: 600; }
+  .pg-body-rsa { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+  .pg-section-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-faint); }
+  .pg-textarea { width: 100%; background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 0.75rem; font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink); resize: vertical; transition: border-color 0.15s; }
+  .pg-textarea:focus { outline: none; border-color: var(--accent); }
+  .pg-key-status { display: flex; align-items: center; gap: 0.625rem; font-size: 0.875rem; color: var(--ink-muted); }
+  .key-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); flex-shrink: 0; }
+  .key-status-dot.generating { background: oklch(72% 0.15 55); animation: blink 1s ease-in-out infinite; }
+  .key-status-dot.ready { background: oklch(52% 0.18 140); animation: none; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .pg-actions-row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .pg-btn-primary { background: var(--accent); color: white; border: none; border-radius: var(--radius); padding: 0.625rem 1.25rem; font-size: 0.875rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: background 0.15s; }
+  .pg-btn-primary:hover:not(:disabled) { background: oklch(46% 0.22 27); }
+  .pg-btn-primary:disabled, .pg-btn-secondary:disabled, .pg-btn-danger:disabled { opacity: 0.4; cursor: not-allowed; }
+  .pg-btn-secondary { background: var(--border); color: var(--ink); border: none; border-radius: var(--radius); padding: 0.625rem 1.25rem; font-size: 0.875rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: background 0.15s; }
+  .pg-btn-secondary:hover:not(:disabled) { background: var(--border-strong); }
+  .pg-btn-danger { background: oklch(92% 0.07 15); color: oklch(38% 0.2 15); border: none; border-radius: var(--radius); padding: 0.625rem 1.25rem; font-size: 0.875rem; font-weight: 700; cursor: pointer; transition: background 0.15s; }
+  .pg-btn-danger:hover:not(:disabled) { background: oklch(86% 0.1 15); }
+  .sig-display { display: flex; flex-direction: column; gap: 0.5rem; }
+  .sig-code { font-family: var(--font-mono); font-size: 0.65rem; color: var(--teal); background: var(--paper-warm); border: 1px solid var(--border); padding: 0.625rem; border-radius: var(--radius); display: block; word-break: break-all; line-height: 1.6; max-height: 80px; overflow-y: auto; }
+  .pg-verify-result { padding: 0.875rem 1rem; border-radius: var(--radius); font-weight: 700; font-size: 0.9375rem; display: flex; align-items: center; gap: 0.625rem; }
+  .pg-verify-result.valid { background: oklch(92% 0.09 140); color: oklch(28% 0.15 140); border: 1.5px solid oklch(82% 0.12 140); }
+  .pg-verify-result.invalid { background: oklch(92% 0.08 15); color: oklch(35% 0.18 15); border: 1.5px solid oklch(82% 0.12 15); }
+
+  /* Flow diagram */
+  .flow-diagram { margin: 1.5rem 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0; max-width: 520px; }
+  .flow-step { display: flex; align-items: center; gap: 1rem; background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 0.875rem 1.25rem; width: 100%; }
+  .flow-num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; font-size: 0.8125rem; font-weight: 700; flex-shrink: 0; }
+  .flow-text { font-size: 0.9rem; line-height: 1.5; }
+  .flow-arrow { font-size: 1.25rem; color: var(--ink-faint); padding: 0.25rem 0 0.25rem 1.125rem; }
+
+  /* Pitfalls */
+  .pitfall-list { display: flex; flex-direction: column; gap: 1.25rem; margin-top: 1.25rem; }
+  .pitfall { border-radius: var(--radius-lg); padding: 1.25rem; border: 1.5px solid; }
+  .pitfall.warn { background: oklch(97% 0.025 55); border-color: oklch(88% 0.08 55); }
+  .pitfall-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+  .pitfall-icon { font-size: 1.1rem; }
+  .pitfall strong { font-size: 1rem; font-weight: 700; }
+  .pitfall p { font-size: 0.9rem; color: var(--ink-muted); line-height: 1.7; max-width: 70ch; margin: 0; }
+
+  /* Next */
+  .next-page { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+  .next-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-faint); display: block; margin-bottom: 0.75rem; }
+  .next-card { display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.5rem; background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); transition: border-color 0.15s, transform 0.15s; gap: 1rem; }
+  .next-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .next-card-title { font-weight: 700; font-size: 1rem; margin-bottom: 0.25rem; }
+  .next-card-desc { font-size: 0.875rem; color: var(--ink-muted); }
+  .next-arrow { font-size: 1.5rem; color: var(--accent); transition: transform 0.15s; }
+  .next-card:hover .next-arrow { transform: translateX(4px); }
+
+  @media (max-width: 1024px) { .concept-grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .concept-grid { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+async function initRsaPlayground() {
+  const signBtn   = document.getElementById('rsa-sign-btn') as HTMLButtonElement;
+  const verifyBtn = document.getElementById('rsa-verify-btn') as HTMLButtonElement;
+  const tamperBtn = document.getElementById('rsa-tamper-btn') as HTMLButtonElement;
+  const msgEl     = document.getElementById('rsa-msg') as HTMLTextAreaElement;
+  const keyLabel  = document.getElementById('rsa-key-label')!;
+  const keyDot    = document.querySelector('.key-status-dot') as HTMLElement;
+  const sigDisplay = document.getElementById('rsa-sig-display')!;
+  const sigCode   = document.getElementById('rsa-sig-code')!;
+  const resultEl  = document.getElementById('rsa-result')!;
+
+  let keyPair: CryptoKeyPair | null = null;
+  let lastSig: ArrayBuffer | null = null;
+  let originalMessage = '';
+
+  function toBase64(buf: ArrayBuffer) {
+    return btoa(String.fromCharCode(...new Uint8Array(buf)));
+  }
+
+  // Generate key pair
+  keyPair = await crypto.subtle.generateKey(
+    { name: 'RSA-PSS', modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
+  keyLabel.textContent = 'RSA-2048 key pair ready';
+  keyDot.classList.remove('generating');
+  keyDot.classList.add('ready');
+  signBtn.disabled = false;
+
+  signBtn.addEventListener('click', async () => {
+    if (!keyPair) return;
+    const msg = msgEl.value;
+    originalMessage = msg;
+    const data = new TextEncoder().encode(msg);
+    lastSig = await crypto.subtle.sign({ name: 'RSA-PSS', saltLength: 32 }, keyPair.privateKey, data);
+    sigCode.textContent = toBase64(lastSig);
+    sigDisplay.style.display = 'flex';
+    verifyBtn.disabled = false;
+    tamperBtn.disabled = false;
+    resultEl.style.display = 'none';
+  });
+
+  tamperBtn.addEventListener('click', () => {
+    msgEl.value = msgEl.value + ' [TAMPERED]';
+  });
+
+  verifyBtn.addEventListener('click', async () => {
+    if (!keyPair || !lastSig) return;
+    const data = new TextEncoder().encode(msgEl.value);
+    const valid = await crypto.subtle.verify({ name: 'RSA-PSS', saltLength: 32 }, keyPair.publicKey, lastSig, data);
+    resultEl.className = `pg-verify-result ${valid ? 'valid' : 'invalid'}`;
+    resultEl.textContent = valid ? '✓ Signature is valid — message is authentic' : '✗ Signature invalid — message was tampered!';
+    resultEl.style.display = 'flex';
+  });
+}
+initRsaPlayground();
+</script>

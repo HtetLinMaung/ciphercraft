@@ -1,0 +1,1508 @@
+---
+import Base from '../../layouts/Base.astro';
+import AlgoLayout from '../../components/AlgoLayout.astro';
+import CodeTabs from '../../components/CodeTabs.astro';
+
+const rustCode = `// Cargo.toml:
+// [dependencies]
+// aes-gcm = "0.10"
+// rand = "0.8"
+// base64 = "0.22"
+
+use aes_gcm::{
+    aead::{Aead, AeadCore, KeyInit, OsRng},
+    Aes256Gcm, Key, Nonce,
+};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+
+pub fn encrypt(plaintext: &[u8], key_bytes: &[u8; 32]) -> Vec<u8> {
+    let key = Key::<Aes256Gcm>::from_slice(key_bytes);
+    let cipher = Aes256Gcm::new(key);
+    let nonce = Aes256Gcm::generate_nonce(&mut OsRng); // 96-bit nonce
+
+    let ciphertext = cipher
+        .encrypt(&nonce, plaintext)
+        .expect("encryption failure");
+
+    // Prepend nonce to ciphertext so we can decrypt later
+    [nonce.as_slice(), &ciphertext].concat()
+}
+
+pub fn decrypt(payload: &[u8], key_bytes: &[u8; 32]) -> Vec<u8> {
+    let key = Key::<Aes256Gcm>::from_slice(key_bytes);
+    let cipher = Aes256Gcm::new(key);
+
+    let (nonce_bytes, ciphertext) = payload.split_at(12);
+    let nonce = Nonce::from_slice(nonce_bytes);
+
+    cipher
+        .decrypt(nonce, ciphertext)
+        .expect("decryption failure — bad key or tampered data")
+}
+
+fn main() {
+    // Generate a random 256-bit key
+    let key: [u8; 32] = rand::random();
+    let message = b"Hello, AES-256-GCM!";
+
+    let encrypted = encrypt(message, &key);
+    let decrypted = decrypt(&encrypted, &key);
+
+    println!("Original : {}", std::str::from_utf8(message).unwrap());
+    println!("Encrypted: {}", BASE64.encode(&encrypted));
+    println!("Decrypted: {}", std::str::from_utf8(&decrypted).unwrap());
+}`;
+
+const jsCode = `// Node.js built-in — no extra dependency needed
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+
+/**
+ * Encrypt with AES-256-GCM.
+ * Returns a Buffer: [iv (12 bytes)] + [authTag (16 bytes)] + [ciphertext]
+ */
+export function encrypt(plaintext, keyBuffer) {
+  const iv = randomBytes(12);               // 96-bit nonce for GCM
+  const cipher = createCipheriv('aes-256-gcm', keyBuffer, iv);
+
+  const encrypted = Buffer.concat([
+    cipher.update(plaintext),
+    cipher.final(),
+  ]);
+  const authTag = cipher.getAuthTag();      // 16-byte auth tag
+
+  return Buffer.concat([iv, authTag, encrypted]);
+}
+
+/**
+ * Decrypt. Expects payload from encrypt() above.
+ */
+export function decrypt(payload, keyBuffer) {
+  const iv      = payload.subarray(0, 12);
+  const authTag = payload.subarray(12, 28);
+  const data    = payload.subarray(28);
+
+  const decipher = createDecipheriv('aes-256-gcm', keyBuffer, iv);
+  decipher.setAuthTag(authTag);
+
+  return Buffer.concat([decipher.update(data), decipher.final()]);
+}
+
+// Usage
+const key = randomBytes(32);               // 256-bit key
+const payload = encrypt('Secret message', key);
+const plaintext = decrypt(payload, key);
+
+console.log('Decrypted:', plaintext.toString());`;
+
+const tsCode = `// Node.js built-in with TypeScript types
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+
+export function encrypt(plaintext: string | Buffer, key: Buffer): Buffer {
+  const iv = randomBytes(12);                    // 96-bit IV for GCM
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+
+  const encrypted = Buffer.concat([
+    cipher.update(typeof plaintext === 'string' ? plaintext : plaintext, 'utf8' as any),
+    cipher.final(),
+  ]);
+  const authTag = cipher.getAuthTag();
+
+  // Layout: [12b iv][16b tag][ciphertext]
+  return Buffer.concat([iv, authTag, encrypted]);
+}
+
+export function decrypt(payload: Buffer, key: Buffer): string {
+  const iv        = payload.subarray(0, 12);
+  const authTag   = payload.subarray(12, 28);
+  const encrypted = payload.subarray(28);
+
+  const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(authTag);
+
+  return Buffer.concat([
+    decipher.update(encrypted),
+    decipher.final(),
+  ]).toString('utf8');
+}
+
+// Browser / Web Crypto API version
+export async function encryptBrowser(
+  plaintext: string,
+  key: CryptoKey
+): Promise<ArrayBuffer> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(plaintext);
+
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    encoded
+  );
+
+  // Prepend IV
+  const out = new Uint8Array(12 + ciphertext.byteLength);
+  out.set(iv, 0);
+  out.set(new Uint8Array(ciphertext), 12);
+  return out.buffer;
+}
+
+export async function generateKey(): Promise<CryptoKey> {
+  return crypto.subtle.generateKey(
+    { name: 'AES-GCM', length: 256 },
+    true,       // extractable
+    ['encrypt', 'decrypt']
+  );
+}`;
+
+const csharpCode = `// .NET 6+ — built-in System.Security.Cryptography
+using System.Security.Cryptography;
+using System.Text;
+
+public static class AesHelper
+{
+    /// <summary>
+    /// Encrypt with AES-256-GCM.
+    /// Returns: [nonce (12)] + [tag (16)] + [ciphertext]
+    /// </summary>
+    public static byte[] Encrypt(string plaintext, byte[] key)
+    {
+        var nonce      = new byte[AesGcm.NonceByteSizes.MaxSize]; // 12 bytes
+        var tag        = new byte[AesGcm.TagByteSizes.MaxSize];   // 16 bytes
+        var data       = Encoding.UTF8.GetBytes(plaintext);
+        var ciphertext = new byte[data.Length];
+
+        RandomNumberGenerator.Fill(nonce);
+
+        using var aes = new AesGcm(key, tag.Length);
+        aes.Encrypt(nonce, data, ciphertext, tag);
+
+        // Combine nonce + tag + ciphertext
+        var result = new byte[nonce.Length + tag.Length + ciphertext.Length];
+        Buffer.BlockCopy(nonce,       0, result, 0,                                nonce.Length);
+        Buffer.BlockCopy(tag,         0, result, nonce.Length,                     tag.Length);
+        Buffer.BlockCopy(ciphertext,  0, result, nonce.Length + tag.Length,        ciphertext.Length);
+        return result;
+    }
+
+    public static string Decrypt(byte[] payload, byte[] key)
+    {
+        var nonce      = payload[..12];
+        var tag        = payload[12..28];
+        var ciphertext = payload[28..];
+        var plaintext  = new byte[ciphertext.Length];
+
+        using var aes = new AesGcm(key, tag.Length);
+        aes.Decrypt(nonce, ciphertext, tag, plaintext);
+
+        return Encoding.UTF8.GetString(plaintext);
+    }
+
+    // Derive a 256-bit key from a password using PBKDF2
+    public static byte[] DeriveKey(string password, byte[] salt)
+    {
+        return Rfc2898DeriveBytes.Pbkdf2(
+            password: Encoding.UTF8.GetBytes(password),
+            salt:      salt,
+            iterations: 600_000,
+            hashAlgorithm: HashAlgorithmName.SHA256,
+            outputLength: 32
+        );
+    }
+}
+
+// Usage
+var key  = RandomNumberGenerator.GetBytes(32);
+var enc  = AesHelper.Encrypt("Hello, AES!", key);
+var dec  = AesHelper.Decrypt(enc, key);
+Console.WriteLine(dec); // Hello, AES!`;
+
+const javaCode = `// Java 11+ built-in javax.crypto — no external dependency
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import java.util.Base64;
+
+public class AesGcmUtil {
+
+    private static final int IV_LEN  = 12;   // 96-bit nonce
+    private static final int TAG_LEN = 128;  // bits
+
+    /** Generate a random 256-bit AES key */
+    public static SecretKey generateKey() throws Exception {
+        KeyGenerator gen = KeyGenerator.getInstance("AES");
+        gen.init(256, new SecureRandom());
+        return gen.generateKey();
+    }
+
+    /** Encrypt — returns [iv (12)] + [ciphertext+tag] */
+    public static byte[] encrypt(byte[] plaintext, SecretKey key) throws Exception {
+        byte[] iv = new byte[IV_LEN];
+        new SecureRandom().nextBytes(iv);
+
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_LEN, iv));
+
+        byte[] ciphertext = cipher.doFinal(plaintext);
+
+        byte[] result = new byte[IV_LEN + ciphertext.length];
+        System.arraycopy(iv,         0, result, 0,      IV_LEN);
+        System.arraycopy(ciphertext, 0, result, IV_LEN, ciphertext.length);
+        return result;
+    }
+
+    /** Decrypt payload from encrypt() */
+    public static byte[] decrypt(byte[] payload, SecretKey key) throws Exception {
+        byte[] iv         = Arrays.copyOfRange(payload, 0, IV_LEN);
+        byte[] ciphertext = Arrays.copyOfRange(payload, IV_LEN, payload.length);
+
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_LEN, iv));
+        return cipher.doFinal(ciphertext);
+    }
+
+    public static void main(String[] args) throws Exception {
+        SecretKey key   = generateKey();
+        byte[]    plain = "Hello, AES-GCM!".getBytes();
+
+        byte[] enc = encrypt(plain, key);
+        byte[] dec = decrypt(enc, key);
+
+        System.out.println("Encrypted: " + Base64.getEncoder().encodeToString(enc));
+        System.out.println("Decrypted: " + new String(dec));
+    }
+}`;
+
+const goCode = `// Go standard library — crypto/aes + crypto/cipher
+package main
+
+import (
+    "crypto/aes"
+    "crypto/cipher"
+    "crypto/rand"
+    "encoding/base64"
+    "fmt"
+    "io"
+)
+
+// Encrypt encrypts plaintext with AES-256-GCM.
+// Returns nonce (12b) + ciphertext+tag prepended.
+func Encrypt(plaintext []byte, key []byte) ([]byte, error) {
+    block, err := aes.NewCipher(key)
+    if err != nil {
+        return nil, err
+    }
+
+    gcm, err := cipher.NewGCM(block)
+    if err != nil {
+        return nil, err
+    }
+
+    nonce := make([]byte, gcm.NonceSize()) // 12 bytes
+    if _, err = io.ReadFull(rand.Reader, nonce); err != nil {
+        return nil, err
+    }
+
+    // Seal appends ciphertext+tag to nonce
+    return gcm.Seal(nonce, nonce, plaintext, nil), nil
+}
+
+// Decrypt reverses Encrypt.
+func Decrypt(payload []byte, key []byte) ([]byte, error) {
+    block, err := aes.NewCipher(key)
+    if err != nil {
+        return nil, err
+    }
+
+    gcm, err := cipher.NewGCM(block)
+    if err != nil {
+        return nil, err
+    }
+
+    nonceSize := gcm.NonceSize()
+    if len(payload) < nonceSize {
+        return nil, fmt.Errorf("payload too short")
+    }
+
+    nonce, ciphertext := payload[:nonceSize], payload[nonceSize:]
+    return gcm.Open(nil, nonce, ciphertext, nil)
+}
+
+func main() {
+    key := make([]byte, 32) // 256-bit
+    if _, err := rand.Read(key); err != nil {
+        panic(err)
+    }
+
+    msg := []byte("Hello, AES-256-GCM!")
+    enc, _ := Encrypt(msg, key)
+    dec, _ := Decrypt(enc, key)
+
+    fmt.Printf("Encrypted: %s\\n", base64.StdEncoding.EncodeToString(enc))
+    fmt.Printf("Decrypted: %s\\n", dec)
+}`;
+
+const rustKdfCode = `// Key derivation from password using Argon2
+// [dependencies]
+// argon2 = "0.5"
+// rand = "0.8"
+
+use argon2::{Argon2, PasswordHasher, password_hash::SaltString};
+use rand::rngs::OsRng;
+
+pub fn derive_key_from_password(password: &str) -> ([u8; 32], String) {
+    let salt = SaltString::generate(&mut OsRng);
+    let argon2 = Argon2::default();
+
+    // Derive 32 bytes for AES-256
+    let mut key = [0u8; 32];
+    argon2
+        .hash_password_into(password.as_bytes(), salt.as_str().as_bytes(), &mut key)
+        .expect("KDF failure");
+
+    (key, salt.to_string())
+}`;
+
+const jsKdfCode = `// Browser Web Crypto API — PBKDF2 key derivation
+async function deriveKeyFromPassword(password, salt) {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+
+  return crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: salt,          // Uint8Array — store alongside ciphertext
+      iterations: 600_000, // OWASP 2023 minimum for SHA-256
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,                 // not extractable
+    ['encrypt', 'decrypt']
+  );
+}
+
+// Generate a random salt
+const salt = crypto.getRandomValues(new Uint8Array(16));
+const key  = await deriveKeyFromPassword('my-passphrase', salt);`;
+
+const tsKdfCode = `// TypeScript — PBKDF2 via Web Crypto (browser + Node 18+)
+async function deriveKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+
+  return crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt,
+      iterations: 600_000,  // OWASP 2023 minimum for SHA-256
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+// Store salt alongside the ciphertext — it is not secret
+const salt = crypto.getRandomValues(new Uint8Array(16));
+const key  = await deriveKey('my-passphrase', salt);`;
+
+const csharpKdfCode = `// .NET 6+ — PBKDF2 built-in, or Argon2 via NuGet
+using System.Security.Cryptography;
+using System.Text;
+
+// ── PBKDF2-SHA256 (built-in) ─────────────────────────────────────────────────
+static byte[] DeriveKeyPbkdf2(string password, byte[] salt)
+{
+    return Rfc2898DeriveBytes.Pbkdf2(
+        password:        Encoding.UTF8.GetBytes(password),
+        salt:            salt,
+        iterations:      600_000,           // OWASP 2023 minimum
+        hashAlgorithm:   HashAlgorithmName.SHA256,
+        outputLength:    32                 // 256-bit key for AES-256
+    );
+}
+
+// ── Argon2id (NuGet: Konscious.Security.Cryptography.Argon2) ─────────────────
+// using Konscious.Security.Cryptography;
+// static async Task<byte[]> DeriveKeyArgon2(string password, byte[] salt)
+// {
+//     var argon2 = new Argon2id(Encoding.UTF8.GetBytes(password))
+//     {
+//         Salt              = salt,
+//         DegreeOfParallelism = 4,
+//         MemorySize        = 65536,  // 64 MB
+//         Iterations        = 3,
+//     };
+//     return await argon2.GetBytesAsync(32);
+// }
+
+// Usage
+var salt = RandomNumberGenerator.GetBytes(16);  // store alongside ciphertext
+var key  = DeriveKeyPbkdf2("my-passphrase", salt);`;
+
+const javaKdfCode = `// Java 11+ — PBKDF2 built-in javax.crypto
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.security.SecureRandom;
+import java.security.spec.KeySpec;
+
+public class KeyDerivation {
+
+    // PBKDF2-SHA256 — built into the JDK
+    public static byte[] deriveKey(String password, byte[] salt) throws Exception {
+        KeySpec spec = new PBEKeySpec(
+            password.toCharArray(),
+            salt,
+            600_000,    // iterations — OWASP 2023 minimum
+            256         // key length in bits
+        );
+        SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        return factory.generateSecret(spec).getEncoded();
+    }
+
+    public static void main(String[] args) throws Exception {
+        // Salt must be random and stored alongside the ciphertext
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+
+        byte[] keyBytes = deriveKey("my-passphrase", salt);
+
+        // Wrap for use with AES-GCM
+        SecretKeySpec aesKey = new SecretKeySpec(keyBytes, "AES");
+        System.out.println("Key length: " + aesKey.getEncoded().length + " bytes");
+    }
+}`;
+
+const goKdfCode = `// Go — PBKDF2 via golang.org/x/crypto, or Argon2id (recommended)
+import (
+    "crypto/rand"
+    "crypto/sha256"
+    "fmt"
+
+    "golang.org/x/crypto/argon2"
+    "golang.org/x/crypto/pbkdf2"
+)
+
+// Argon2id — recommended for new systems (memory-hard, GPU-resistant)
+func deriveKeyArgon2(password string, salt []byte) []byte {
+    return argon2.IDKey(
+        []byte(password),
+        salt,
+        3,       // time cost (iterations)
+        64*1024, // memory: 64 MB
+        4,       // parallelism
+        32,      // output length — 256-bit key for AES-256
+    )
+}
+
+// PBKDF2-SHA256 — if you need compatibility with other systems
+func deriveKeyPbkdf2(password string, salt []byte) []byte {
+    return pbkdf2.Key(
+        []byte(password),
+        salt,
+        600_000,    // iterations
+        32,         // key length
+        sha256.New,
+    )
+}
+
+func main() {
+    salt := make([]byte, 16)
+    rand.Read(salt) // store alongside ciphertext — not secret
+
+    key := deriveKeyArgon2("my-passphrase", salt)
+    fmt.Printf("Derived key: %x\\n", key[:8])
+}`;
+---
+
+<Base title="AES — Advanced Encryption Standard">
+  <AlgoLayout
+    title="AES"
+    subtitle="Advanced Encryption Standard"
+    tag="Symmetric"
+    difficulty="Beginner"
+    description="AES is the world's most widely deployed symmetric cipher. It encrypts and decrypts data using the same secret key — from HTTPS sessions to file encryption to password managers."
+  >
+
+    <!-- Table of contents — rendered in the sidebar slot -->
+    <nav slot="toc" class="toc">
+      <div class="toc-label">On this page</div>
+      <ul>
+        <li><a href="#what-is-aes">What is AES?</a></li>
+        <li><a href="#modes">GCM vs CBC — which mode?</a></li>
+        <li><a href="#playground">Interactive Playground</a></li>
+        <li><a href="#encrypt-decrypt">Encrypt & Decrypt</a></li>
+        <li><a href="#key-derivation">Key Derivation</a></li>
+        <li><a href="#pitfalls">Common Pitfalls</a></li>
+        <li><a href="#checklist">Security Checklist</a></li>
+      </ul>
+    </nav>
+
+    <!-- What is AES -->
+    <section class="content-section" id="what-is-aes">
+      <h2>What is AES?</h2>
+      <p>
+        AES (Advanced Encryption Standard) is a block cipher operating on 128-bit blocks. It supports three key sizes:
+        128, 192, and 256 bits. The cipher applies multiple rounds of substitution and permutation — 10 rounds for 128-bit keys,
+        14 rounds for 256-bit.
+      </p>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <div class="concept-icon">🔑</div>
+          <h4>Key sizes</h4>
+          <p>AES-128, AES-192, AES-256. For new systems, use <strong>AES-256</strong>. The extra 128 bits cost very little performance but provide significant headroom against future attacks.</p>
+        </div>
+        <div class="concept-card">
+          <div class="concept-icon">📦</div>
+          <h4>Block size</h4>
+          <p>Always 128 bits (16 bytes), regardless of key size. The operating mode determines how multiple blocks are chained together.</p>
+        </div>
+        <div class="concept-card">
+          <div class="concept-icon">🔒</div>
+          <h4>Symmetric</h4>
+          <p>The same key encrypts and decrypts. You must securely share the key before communication — which is why AES is often combined with RSA or ECDH for key exchange.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modes -->
+    <section class="content-section" id="modes">
+      <h2>GCM vs CBC — which mode?</h2>
+      <p>
+        AES the cipher is not enough — you need a <em>mode of operation</em> to handle arbitrary-length data securely.
+        The mode matters enormously.
+      </p>
+
+      <div class="comparison-table">
+        <div class="ct-header">
+          <div class="ct-col">Mode</div>
+          <div class="ct-col">Auth?</div>
+          <div class="ct-col">IV reuse?</div>
+          <div class="ct-col">Use when</div>
+          <div class="ct-col">Verdict</div>
+        </div>
+        <div class="ct-row recommended">
+          <div class="ct-col"><code>AES-GCM</code></div>
+          <div class="ct-col"><span class="yes">Yes ✓</span></div>
+          <div class="ct-col"><span class="danger">Catastrophic</span></div>
+          <div class="ct-col">Almost everything</div>
+          <div class="ct-col"><span class="badge-good">Use this</span></div>
+        </div>
+        <div class="ct-row">
+          <div class="ct-col"><code>AES-CBC</code></div>
+          <div class="ct-col"><span class="no">No</span></div>
+          <div class="ct-col"><span class="warn">Predictable</span></div>
+          <div class="ct-col">Legacy systems only</div>
+          <div class="ct-col"><span class="badge-warn">Add HMAC</span></div>
+        </div>
+        <div class="ct-row">
+          <div class="ct-col"><code>AES-CTR</code></div>
+          <div class="ct-col"><span class="no">No</span></div>
+          <div class="ct-col"><span class="danger">Key+IV reuse = plaintext</span></div>
+          <div class="ct-col">Streaming with separate MAC</div>
+          <div class="ct-col"><span class="badge-warn">Add HMAC</span></div>
+        </div>
+        <div class="ct-row">
+          <div class="ct-col"><code>AES-ECB</code></div>
+          <div class="ct-col"><span class="no">No</span></div>
+          <div class="ct-col"><span class="danger">No IV — leaks patterns</span></div>
+          <div class="ct-col">Never</div>
+          <div class="ct-col"><span class="badge-bad">Avoid</span></div>
+        </div>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-icon">💡</div>
+        <div>
+          <strong>GCM = Galois/Counter Mode</strong> — it gives you both encryption and authentication in one pass.
+          The "auth tag" it produces detects tampering. If you use CBC without a MAC, an attacker can modify
+          the ciphertext without you knowing.
+        </div>
+      </div>
+
+      <div class="callout danger">
+        <div class="callout-icon">⚠️</div>
+        <div>
+          <strong>Never reuse an IV with GCM.</strong> If the same (key, IV) pair encrypts two different messages,
+          an attacker can recover both plaintexts and forge authentication tags. Always generate IVs with a
+          cryptographically secure random number generator.
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Playground -->
+    <section class="content-section" id="playground">
+      <h2>Interactive Playground</h2>
+      <p>Encrypt and decrypt in real time using <strong>AES-256-GCM</strong> via the Web Crypto API — everything runs in your browser, nothing leaves your machine.</p>
+
+      <div class="playground">
+        <div class="pg-header">
+          <span class="pg-title">AES-256-GCM Live Demo</span>
+          <span class="pg-badge">Web Crypto API</span>
+        </div>
+
+        <div class="pg-body">
+          <!-- Encrypt panel -->
+          <div class="pg-panel">
+            <div class="pg-section-label">1. Your message</div>
+            <textarea
+              id="pg-plaintext"
+              class="pg-textarea"
+              placeholder="Type a message to encrypt..."
+              rows="3"
+            >Hello, this is a secret message!</textarea>
+
+            <div class="pg-section-label" style="margin-top:1rem">2. Key (auto-generated)</div>
+            <div class="pg-key-row">
+              <code id="pg-key-display" class="pg-key-code">Generating…</code>
+              <button id="pg-regen-key" class="pg-btn-small" title="Generate new key">↻ New key</button>
+            </div>
+
+            <button id="pg-encrypt-btn" class="pg-btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              Encrypt
+            </button>
+          </div>
+
+          <div class="pg-arrow-col">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+
+          <!-- Output panel -->
+          <div class="pg-panel">
+            <div class="pg-section-label">Encrypted output (Base64)</div>
+            <textarea id="pg-ciphertext" class="pg-textarea cipher-output" placeholder="Ciphertext will appear here…" rows="4" readonly></textarea>
+
+            <div class="pg-meta" id="pg-meta" style="display:none">
+              <div class="pg-meta-row">
+                <span class="pg-meta-label">IV:</span>
+                <code id="pg-iv-display" class="pg-meta-val"></code>
+              </div>
+              <div class="pg-meta-row">
+                <span class="pg-meta-label">Auth tag:</span>
+                <code id="pg-tag-display" class="pg-meta-val"></code>
+              </div>
+            </div>
+
+            <button id="pg-decrypt-btn" class="pg-btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" stroke="currentColor" stroke-width="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 16l2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Decrypt →
+            </button>
+          </div>
+        </div>
+
+        <div class="pg-result" id="pg-result" style="display:none">
+          <div class="pg-result-label">Decrypted result:</div>
+          <div class="pg-result-text" id="pg-result-text"></div>
+        </div>
+
+        <div class="pg-error" id="pg-error" style="display:none">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v4M12 16h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span id="pg-error-text"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Code examples -->
+    <section class="content-section" id="encrypt-decrypt">
+      <h2>Encrypt & Decrypt — all languages</h2>
+      <p>These examples use each language's recommended library. No reinventing the wheel.</p>
+
+      <div class="dep-table">
+        <div class="dep-header">Library dependencies</div>
+        <div class="dep-row"><span class="dep-lang rust-c">Rust</span><code>aes-gcm = "0.10"</code><span class="dep-note">RustCrypto project</span></div>
+        <div class="dep-row"><span class="dep-lang js-c">Node.js</span><code>node:crypto</code><span class="dep-note">Built-in, no install</span></div>
+        <div class="dep-row"><span class="dep-lang ts-c">TypeScript</span><code>node:crypto / Web Crypto</code><span class="dep-note">Built-in</span></div>
+        <div class="dep-row"><span class="dep-lang cs-c">C#</span><code>System.Security.Cryptography</code><span class="dep-note">Built-in .NET 6+</span></div>
+        <div class="dep-row"><span class="dep-lang java-c">Java</span><code>javax.crypto</code><span class="dep-note">Built-in JDK 11+</span></div>
+        <div class="dep-row"><span class="dep-lang go-c">Go</span><code>crypto/aes + crypto/cipher</code><span class="dep-note">Standard library</span></div>
+      </div>
+
+      <CodeTabs
+        label="AES-256-GCM: Encrypt & Decrypt"
+        rust={rustCode}
+        js={jsCode}
+        ts={tsCode}
+        csharp={csharpCode}
+        java={javaCode}
+        go={goCode}
+      />
+    </section>
+
+    <!-- Key derivation -->
+    <section class="content-section" id="key-derivation">
+      <h2>Key Derivation</h2>
+      <p>
+        Never use a raw password as an AES key. Passwords have low entropy and predictable structure.
+        Instead, run the password through a <strong>Key Derivation Function (KDF)</strong> like PBKDF2, Argon2, or scrypt.
+      </p>
+
+      <div class="callout info">
+        <div class="callout-icon">🔍</div>
+        <div>
+          <strong>Rule:</strong> Always store the salt alongside the ciphertext. The salt is not secret — its job is to ensure
+          two users with the same password get different keys.
+        </div>
+      </div>
+
+      <CodeTabs
+        label="Key Derivation from Password"
+        rust={rustKdfCode}
+        js={jsKdfCode}
+        ts={tsKdfCode}
+        csharp={csharpKdfCode}
+        java={javaKdfCode}
+        go={goKdfCode}
+      />
+    </section>
+
+    <!-- Pitfalls -->
+    <section class="content-section" id="pitfalls">
+      <h2>Common Pitfalls</h2>
+
+      <div class="pitfall-list">
+        <div class="pitfall danger">
+          <div class="pitfall-header">
+            <span class="pitfall-icon">💥</span>
+            <strong>Reusing the IV (nonce)</strong>
+          </div>
+          <p>
+            Reusing the same IV with the same key in GCM mode is catastrophic. An attacker can XOR two ciphertexts
+            to eliminate the keystream and recover plaintext. Always use <code>crypto.getRandomValues()</code> or <code>SecureRandom</code>.
+          </p>
+          <div class="pitfall-code bad">
+            <div class="pitfall-code-label bad">❌ Wrong</div>
+            <pre><code>const iv = Buffer.alloc(12, 0);  // Fixed IV — never do this!</code></pre>
+          </div>
+          <div class="pitfall-code good">
+            <div class="pitfall-code-label good">✅ Correct</div>
+            <pre><code>const iv = randomBytes(12);       // Fresh IV every encrypt call</code></pre>
+          </div>
+        </div>
+
+        <div class="pitfall danger">
+          <div class="pitfall-header">
+            <span class="pitfall-icon">💥</span>
+            <strong>Using ECB mode</strong>
+          </div>
+          <p>
+            ECB encrypts each 16-byte block independently. Identical plaintext blocks produce identical ciphertext blocks,
+            leaking structural patterns. The famous "ECB penguin" image demonstrates this visually.
+          </p>
+          <div class="pitfall-code bad">
+            <div class="pitfall-code-label bad">❌ Wrong</div>
+            <pre><code>const cipher = createCipheriv('aes-256-ecb', key, null);</code></pre>
+          </div>
+          <div class="pitfall-code good">
+            <div class="pitfall-code-label good">✅ Correct</div>
+            <pre><code>const cipher = createCipheriv('aes-256-gcm', key, iv);</code></pre>
+          </div>
+        </div>
+
+        <div class="pitfall warn">
+          <div class="pitfall-header">
+            <span class="pitfall-icon">⚠️</span>
+            <strong>Forgetting to verify the auth tag (GCM)</strong>
+          </div>
+          <p>
+            AES-GCM provides integrity through an authentication tag. If you strip the tag verification step,
+            you lose tamper detection. Libraries throw on auth failure — never catch and ignore that exception.
+          </p>
+        </div>
+
+        <div class="pitfall warn">
+          <div class="pitfall-header">
+            <span class="pitfall-icon">⚠️</span>
+            <strong>Short keys or weak KDF</strong>
+          </div>
+          <p>
+            Using MD5 or SHA-1 to derive a key from a password is insecure — both are too fast for password
+            hashing. Use PBKDF2 (≥600,000 iterations), Argon2id, or bcrypt.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security checklist -->
+    <section class="content-section" id="checklist">
+      <h2>Security Checklist</h2>
+      <div class="checklist">
+        <label class="check-item"><input type="checkbox" /> Use AES-256-GCM (not ECB, not CBC without HMAC)</label>
+        <label class="check-item"><input type="checkbox" /> Generate a fresh random IV for every encryption</label>
+        <label class="check-item"><input type="checkbox" /> Store IV + auth tag alongside ciphertext</label>
+        <label class="check-item"><input type="checkbox" /> Use a secure KDF if deriving key from password</label>
+        <label class="check-item"><input type="checkbox" /> Never log or expose the key</label>
+        <label class="check-item"><input type="checkbox" /> Rotate keys periodically in long-lived systems</label>
+        <label class="check-item"><input type="checkbox" /> Let authentication failure propagate — don't swallow it</label>
+      </div>
+    </section>
+
+    <!-- Next page -->
+    <div class="next-page">
+      <span class="next-label">Up next</span>
+      <a href="/algorithms/rsa" class="next-card">
+        <div class="next-card-text">
+          <div class="next-card-title">RSA — Public-Key Encryption</div>
+          <div class="next-card-desc">When you need to share a key without a secure channel, RSA and its asymmetric cousins step in.</div>
+        </div>
+        <span class="next-arrow">→</span>
+      </a>
+    </div>
+
+  </AlgoLayout>
+</Base>
+
+<style>
+/* Content */
+.content-section {
+  margin-bottom: 4rem;
+}
+.content-section h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 1rem;
+  color: var(--ink);
+}
+.content-section p {
+  font-size: 1rem;
+  color: var(--ink-muted);
+  line-height: 1.75;
+  margin-bottom: 1rem;
+  max-width: 72ch;
+}
+
+/* Concept cards */
+.concept-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.concept-card {
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+}
+.concept-icon { font-size: 1.5rem; margin-bottom: 0.625rem; }
+.concept-card h4 { font-weight: 700; font-size: 0.9375rem; margin-bottom: 0.375rem; }
+.concept-card p { font-size: 0.875rem; color: var(--ink-muted); line-height: 1.65; margin: 0; }
+
+/* Comparison table */
+.comparison-table {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin: 1.5rem 0;
+  font-size: 0.875rem;
+}
+.ct-header, .ct-row {
+  display: grid;
+  grid-template-columns: 1.2fr 0.7fr 1fr 1.4fr 0.8fr;
+  gap: 0;
+}
+.ct-header {
+  background: var(--paper-warm);
+  border-bottom: 1.5px solid var(--border);
+}
+.ct-col {
+  padding: 0.75rem 1rem;
+  border-right: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+.ct-col:last-child { border-right: none; }
+.ct-header .ct-col {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+.ct-row { border-top: 1px solid var(--border); }
+.ct-row:first-of-type { border-top: none; }
+.ct-row.recommended { background: oklch(97% 0.012 140); }
+.ct-row code { font-family: var(--font-mono); font-size: 0.8rem; }
+.yes { color: oklch(40% 0.15 140); font-weight: 700; }
+.no { color: var(--ink-faint); }
+.danger { color: oklch(45% 0.2 15); font-weight: 600; font-size: 0.8rem; }
+.warn { color: oklch(45% 0.18 55); font-weight: 600; font-size: 0.8rem; }
+.badge-good { background: oklch(88% 0.1 140); color: oklch(30% 0.15 140); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+.badge-warn { background: oklch(92% 0.1 55); color: oklch(38% 0.18 55); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+.badge-bad { background: oklch(92% 0.08 15); color: oklch(38% 0.2 15); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+
+/* Callouts */
+.callout {
+  display: flex;
+  gap: 0.875rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-lg);
+  margin: 1.25rem 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+.callout.info {
+  background: oklch(94% 0.06 195);
+  border: 1.5px solid oklch(84% 0.1 195);
+  color: oklch(25% 0.08 195);
+}
+.callout.danger {
+  background: oklch(94% 0.06 15);
+  border: 1.5px solid oklch(85% 0.1 15);
+  color: oklch(28% 0.1 15);
+}
+.callout-icon { font-size: 1.1rem; flex-shrink: 0; }
+.callout strong { font-weight: 700; }
+
+/* Interactive Playground */
+.playground {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background: var(--surface);
+  margin: 1.5rem 0;
+}
+.pg-header {
+  background: var(--code-bg);
+  padding: 0.875rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-bottom: 1px solid oklch(28% 0.025 260);
+}
+.pg-title {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: oklch(88% 0.02 260);
+}
+.pg-badge {
+  font-size: 0.6875rem;
+  background: oklch(30% 0.04 195);
+  color: oklch(78% 0.12 195);
+  padding: 0.2rem 0.6rem;
+  border-radius: 99px;
+  font-weight: 600;
+}
+.pg-body {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0;
+  padding: 1.5rem;
+  gap: 1rem;
+  align-items: start;
+}
+.pg-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.pg-arrow-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 2rem;
+}
+.pg-section-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ink-faint);
+}
+.pg-textarea {
+  width: 100%;
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--ink);
+  resize: vertical;
+  min-height: 72px;
+  transition: border-color 0.15s;
+}
+.pg-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.pg-textarea.cipher-output {
+  color: var(--teal);
+  background: oklch(15% 0.02 195 / 0.05);
+  cursor: default;
+}
+.pg-key-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pg-key-code {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  background: var(--paper-warm);
+  border: 1px solid var(--border);
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--radius-sm);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-btn-small {
+  background: var(--border);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.375rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.pg-btn-small:hover { background: var(--border-strong); color: var(--ink); }
+.pg-btn-primary {
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background 0.15s, transform 0.1s;
+  margin-top: 0.25rem;
+  align-self: flex-start;
+}
+.pg-btn-primary:hover { background: oklch(46% 0.22 27); transform: translateY(-1px); }
+.pg-btn-secondary {
+  background: var(--border);
+  color: var(--ink);
+  border: none;
+  border-radius: var(--radius);
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background 0.15s;
+  margin-top: 0.25rem;
+  align-self: flex-start;
+}
+.pg-btn-secondary:hover { background: var(--border-strong); }
+.pg-meta {
+  background: var(--paper-warm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.625rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.pg-meta-row { display: flex; align-items: center; gap: 0.5rem; }
+.pg-meta-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  min-width: 56px;
+}
+.pg-meta-val {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--teal);
+  word-break: break-all;
+}
+.pg-result {
+  margin: 0 1.5rem 1.5rem;
+  background: oklch(95% 0.06 140);
+  border: 1.5px solid oklch(85% 0.1 140);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+.pg-result-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: oklch(40% 0.12 140);
+  margin-bottom: 0.375rem;
+}
+.pg-result-text {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: oklch(25% 0.1 140);
+  font-weight: 600;
+}
+.pg-error {
+  margin: 0 1.5rem 1.5rem;
+  background: oklch(95% 0.06 15);
+  border: 1.5px solid oklch(85% 0.1 15);
+  border-radius: var(--radius);
+  padding: 0.875rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: oklch(40% 0.15 15);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Dep table */
+.dep-table {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin: 1.5rem 0;
+  font-size: 0.875rem;
+}
+.dep-header {
+  background: var(--paper-warm);
+  padding: 0.625rem 1rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+  border-bottom: 1px solid var(--border);
+}
+.dep-row {
+  display: grid;
+  grid-template-columns: 100px 1fr 1fr;
+  gap: 0;
+  border-top: 1px solid var(--border);
+  align-items: center;
+}
+.dep-row:first-of-type { border-top: none; }
+.dep-lang {
+  padding: 0.625rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-right: 1px solid var(--border);
+}
+.dep-row code {
+  padding: 0.625rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  border-right: 1px solid var(--border);
+}
+.dep-note {
+  padding: 0.625rem 1rem;
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+}
+.rust-c { color: oklch(45% 0.2 27); }
+.js-c { color: oklch(42% 0.18 90); }
+.ts-c { color: oklch(38% 0.18 240); }
+.cs-c { color: oklch(38% 0.18 280); }
+.java-c { color: oklch(42% 0.18 20); }
+.go-c { color: oklch(40% 0.16 195); }
+
+/* Pitfalls */
+.pitfall-list { display: flex; flex-direction: column; gap: 1.25rem; margin-top: 1.25rem; }
+.pitfall {
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  border: 1.5px solid;
+}
+.pitfall.danger {
+  background: oklch(97% 0.025 15);
+  border-color: oklch(88% 0.08 15);
+}
+.pitfall.warn {
+  background: oklch(97% 0.025 55);
+  border-color: oklch(88% 0.08 55);
+}
+.pitfall-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.pitfall-icon { font-size: 1.1rem; }
+.pitfall strong { font-size: 1rem; font-weight: 700; }
+.pitfall p {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  line-height: 1.7;
+  margin-bottom: 0.875rem;
+  max-width: 70ch;
+}
+.pitfall-code {
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-top: 0.625rem;
+}
+.pitfall-code-label {
+  padding: 0.35rem 0.875rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.pitfall-code-label.bad { background: oklch(90% 0.08 15); color: oklch(38% 0.18 15); }
+.pitfall-code-label.good { background: oklch(90% 0.08 140); color: oklch(32% 0.15 140); }
+.pitfall-code pre {
+  background: var(--code-bg);
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--code-fg);
+  overflow-x: auto;
+}
+
+/* Checklist */
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+}
+.check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.check-item input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--accent);
+  width: 16px; height: 16px;
+  flex-shrink: 0;
+}
+.check-item:has(:checked) {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-faint);
+}
+
+/* Next page */
+.next-page {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border);
+}
+.next-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+  display: block;
+  margin-bottom: 0.75rem;
+}
+.next-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 1.5rem;
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  transition: border-color 0.15s, transform 0.15s;
+  gap: 1rem;
+}
+.next-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.next-card-title { font-weight: 700; font-size: 1rem; margin-bottom: 0.25rem; }
+.next-card-desc { font-size: 0.875rem; color: var(--ink-muted); }
+.next-arrow { font-size: 1.5rem; color: var(--accent); transition: transform 0.15s; }
+.next-card:hover .next-arrow { transform: translateX(4px); }
+
+@media (max-width: 1024px) {
+  .concept-grid { grid-template-columns: 1fr 1fr; }
+  .ct-header, .ct-row { grid-template-columns: 1fr 0.5fr 0.9fr 1.2fr 0.7fr; }
+}
+@media (max-width: 700px) {
+  .concept-grid { grid-template-columns: 1fr; }
+  .pg-body { grid-template-columns: 1fr; }
+  .pg-arrow-col { display: none; }
+  .ct-header, .ct-row { grid-template-columns: 1fr 1fr; }
+  .ct-col:nth-child(3), .ct-col:nth-child(4) { display: none; }
+}
+</style>
+
+<script>
+// ─── Interactive Playground ─────────────────────────────────────────────────
+async function initPlayground() {
+  const plaintextEl   = document.getElementById('pg-plaintext') as HTMLTextAreaElement;
+  const keyDisplay    = document.getElementById('pg-key-display')!;
+  const regenBtn      = document.getElementById('pg-regen-key')!;
+  const encryptBtn    = document.getElementById('pg-encrypt-btn')!;
+  const decryptBtn    = document.getElementById('pg-decrypt-btn')!;
+  const ciphertextEl  = document.getElementById('pg-ciphertext') as HTMLTextAreaElement;
+  const metaEl        = document.getElementById('pg-meta')!;
+  const ivDisplay     = document.getElementById('pg-iv-display')!;
+  const tagDisplay    = document.getElementById('pg-tag-display')!;
+  const resultEl      = document.getElementById('pg-result')!;
+  const resultText    = document.getElementById('pg-result-text')!;
+  const errorEl       = document.getElementById('pg-error')!;
+  const errorText     = document.getElementById('pg-error-text')!;
+
+  let currentKey: CryptoKey | null = null;
+  let rawKey: Uint8Array | null = null;
+
+  function toHex(buf: ArrayBuffer | Uint8Array) {
+    const arr = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    return Array.from(arr).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  function toBase64(buf: ArrayBuffer | Uint8Array) {
+    const arr = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    return btoa(String.fromCharCode(...arr));
+  }
+
+  function fromBase64(str: string): Uint8Array {
+    return Uint8Array.from(atob(str), c => c.charCodeAt(0));
+  }
+
+  async function generateKey() {
+    rawKey = crypto.getRandomValues(new Uint8Array(32));
+    currentKey = await crypto.subtle.importKey(
+      'raw', rawKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+    keyDisplay.textContent = toHex(rawKey).slice(0,32) + '…';
+    // Reset output
+    (ciphertextEl as HTMLTextAreaElement).value = '';
+    metaEl.style.display = 'none';
+    resultEl.style.display = 'none';
+    errorEl.style.display = 'none';
+  }
+
+  await generateKey();
+
+  regenBtn.addEventListener('click', generateKey);
+
+  encryptBtn.addEventListener('click', async () => {
+    if (!currentKey) return;
+    const plain = plaintextEl.value;
+    if (!plain.trim()) return;
+
+    try {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encoded = new TextEncoder().encode(plain);
+
+      // AES-GCM encrypt — returns ciphertext + 16-byte auth tag appended
+      const cipherBuffer = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv, tagLength: 128 },
+        currentKey,
+        encoded
+      );
+
+      const cipherArr = new Uint8Array(cipherBuffer);
+      const cipherOnly = cipherArr.slice(0, cipherArr.length - 16);
+      const authTag    = cipherArr.slice(cipherArr.length - 16);
+
+      // Pack: [iv 12B] + [tag 16B] + [ciphertext]
+      const payload = new Uint8Array(12 + 16 + cipherOnly.length);
+      payload.set(iv, 0);
+      payload.set(authTag, 12);
+      payload.set(cipherOnly, 28);
+
+      (ciphertextEl as HTMLTextAreaElement).value = toBase64(payload);
+
+      ivDisplay.textContent = toHex(iv);
+      tagDisplay.textContent = toHex(authTag);
+      metaEl.style.display = 'flex';
+      resultEl.style.display = 'none';
+      errorEl.style.display = 'none';
+    } catch (e) {
+      errorText.textContent = String(e);
+      errorEl.style.display = 'flex';
+    }
+  });
+
+  decryptBtn.addEventListener('click', async () => {
+    if (!currentKey) return;
+    const b64 = (ciphertextEl as HTMLTextAreaElement).value.trim();
+    if (!b64) return;
+
+    try {
+      const payload    = fromBase64(b64);
+      const iv         = payload.slice(0, 12);
+      const authTag    = payload.slice(12, 28);
+      const cipherOnly = payload.slice(28);
+
+      // Reassemble as ciphertext+tag for Web Crypto
+      const combined = new Uint8Array(cipherOnly.length + 16);
+      combined.set(cipherOnly, 0);
+      combined.set(authTag, cipherOnly.length);
+
+      const plainBuffer = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv, tagLength: 128 },
+        currentKey,
+        combined
+      );
+
+      resultText.textContent = new TextDecoder().decode(plainBuffer);
+      resultEl.style.display = 'block';
+      errorEl.style.display = 'none';
+    } catch (e) {
+      errorText.textContent = 'Decryption failed — wrong key or tampered ciphertext.';
+      errorEl.style.display = 'flex';
+      resultEl.style.display = 'none';
+    }
+  });
+}
+
+initPlayground();
+
+// ─── TOC active-link tracking ────────────────────────────────────────────────
+const tocLinks = document.querySelectorAll<HTMLAnchorElement>('.toc a[href^="#"]');
+const sections = Array.from(tocLinks)
+  .map(a => document.querySelector<HTMLElement>(a.getAttribute('href')!))
+  .filter(Boolean) as HTMLElement[];
+
+const tocObserver = new IntersectionObserver(
+  entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = entry.target.id;
+        tocLinks.forEach(a => {
+          a.classList.toggle('active', a.getAttribute('href') === `#${id}`);
+        });
+      }
+    });
+  },
+  { rootMargin: '-20% 0px -70% 0px' }
+);
+sections.forEach(s => tocObserver.observe(s));
+</script>

@@ -1,0 +1,251 @@
+---
+export interface Props {
+  title: string;
+  subtitle: string;
+  tag: string;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  description: string;
+}
+const { title, subtitle, tag, difficulty, description } = Astro.props;
+
+const difficultyColor = {
+  Beginner: 'oklch(35% 0.15 140)',
+  Intermediate: 'oklch(38% 0.18 55)',
+  Advanced: 'oklch(38% 0.2 15)',
+}[difficulty];
+---
+<div class="algo-layout">
+  <nav class="nav">
+    <div class="nav-inner">
+      <a href="/" class="nav-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="6" fill="var(--accent)"/>
+          <path d="M16 6a6 6 0 0 0-6 6v2H8v12h16V14h-2v-2a6 6 0 0 0-6-6zm0 3a3 3 0 0 1 3 3v2h-6v-2a3 3 0 0 1 3-3zm0 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="white"/>
+        </svg>
+        <span>CipherCraft</span>
+      </a>
+      <div class="nav-links">
+        <a href="/algorithms/aes" class="nav-link">AES</a>
+        <a href="/algorithms/rsa" class="nav-link">RSA</a>
+        <a href="/algorithms/ecc" class="nav-link">ECC</a>
+        <a href="/algorithms/hashing" class="nav-link">Hashing</a>
+        <a href="/algorithms/tls" class="nav-link">TLS</a>
+        <a href="/tools" class="nav-link nav-link-tools">Tools</a>
+      </div>
+      <a href="/" class="nav-back">← All topics</a>
+    </div>
+  </nav>
+
+  <div class="algo-hero">
+    <div class="algo-hero-inner">
+      <div class="algo-meta">
+        <span class="algo-tag">{tag}</span>
+        <span class="algo-diff" style={`color:${difficultyColor}`}>{difficulty}</span>
+      </div>
+      <h1 class="algo-title">{title}</h1>
+      <p class="algo-subtitle">{subtitle}</p>
+      <p class="algo-desc">{description}</p>
+    </div>
+  </div>
+
+  <div class="algo-outer">
+    <aside class="algo-toc-col">
+      <slot name="toc" />
+    </aside>
+    <div class="algo-body">
+      <slot />
+    </div>
+  </div>
+</div>
+
+<style>
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: oklch(97% 0.008 85 / 0.94);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 2rem;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  justify-content: space-between;
+}
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  flex-shrink: 0;
+}
+.nav-links {
+  display: flex;
+  gap: 0.125rem;
+  flex: 1;
+  justify-content: center;
+}
+.nav-link {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  border-radius: var(--radius);
+  transition: color 0.15s, background 0.15s;
+}
+.nav-link:hover { color: var(--ink); background: var(--border); }
+.nav-link-tools {
+  color: var(--accent);
+  background: oklch(93% 0.04 27);
+  font-weight: 600;
+}
+.nav-link-tools:hover { background: oklch(88% 0.07 27); color: var(--accent); }
+.nav-back {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+  transition: color 0.15s;
+}
+.nav-back:hover { color: var(--ink); }
+
+.algo-hero {
+  background: var(--paper-warm);
+  border-bottom: 1px solid var(--border);
+  padding: 4rem 2rem;
+}
+.algo-hero-inner {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.algo-meta {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.algo-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  background: oklch(90% 0.07 27);
+  color: var(--accent);
+  padding: 0.25rem 0.625rem;
+  border-radius: 99px;
+}
+.algo-diff {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.algo-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  margin-bottom: 0.75rem;
+}
+.algo-subtitle {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-style: italic;
+  color: var(--ink-muted);
+  margin-bottom: 1rem;
+}
+.algo-desc {
+  font-size: 1.0625rem;
+  color: var(--ink-muted);
+  line-height: 1.75;
+  max-width: 60ch;
+}
+
+/* Two-column layout: TOC sidebar + content */
+.algo-outer {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 2rem;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 3rem;
+  align-items: start;
+}
+
+.algo-toc-col {
+  position: sticky;
+  top: calc(56px + 2rem);
+  max-height: calc(100vh - 56px - 4rem);
+  overflow-y: auto;
+  scrollbar-width: none;
+  align-self: start;
+  padding-top: 3rem;
+}
+.algo-toc-col::-webkit-scrollbar { display: none; }
+
+.algo-body {
+  min-width: 0; /* prevent grid blowout */
+  padding: 3rem 0 6rem;
+}
+
+@media (max-width: 1024px) {
+  .algo-outer {
+    grid-template-columns: 1fr;
+  }
+  .algo-toc-col {
+    display: none;
+  }
+  .algo-body {
+    padding: 2rem 0 4rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .nav-links { display: none; }
+  .algo-hero { padding: 3rem 1.5rem; }
+  .algo-outer { padding: 0 1.5rem; }
+}
+
+/* ── TOC card — global so it works across all child page scopes ── */
+:global(.toc) {
+  width: 100%;
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+}
+:global(.toc-label) {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+  margin-bottom: 0.875rem;
+}
+:global(.toc ul) {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+:global(.toc a) {
+  font-size: 0.825rem;
+  color: var(--ink-muted);
+  padding: 0.3rem 0.625rem;
+  border-radius: 4px;
+  display: block;
+  transition: color 0.15s, background 0.15s;
+  line-height: 1.4;
+}
+:global(.toc a:hover) { color: var(--ink); background: var(--border); }
+:global(.toc a.active) {
+  color: var(--accent);
+  font-weight: 600;
+  background: oklch(93% 0.04 27);
+}
+</style>

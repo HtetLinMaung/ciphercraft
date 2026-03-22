@@ -1,0 +1,476 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro';
+---
+<ToolLayout
+  title="Base64 Encode / Decode"
+  subtitle="Base64 converts any data into plain text characters. Used for sending files in emails, storing binary data, and embedding images in HTML."
+>
+  <div class="tool-wrap">
+
+    <!-- URL-safe toggle & byte count -->
+    <div class="top-bar">
+      <label class="toggle-label">
+        <input type="checkbox" id="url-safe" />
+        <span class="toggle-track">
+          <span class="toggle-thumb"></span>
+        </span>
+        URL-safe mode (replaces <code>+/</code> with <code>-_</code>)
+      </label>
+      <span class="byte-count" id="byte-count">—</span>
+    </div>
+
+    <!-- Two-panel layout -->
+    <div class="panels">
+      <div class="panel-col">
+        <div class="panel-header">
+          <span class="panel-label">Plain text</span>
+          <button class="btn-panel-copy" data-target="plain-input" title="Copy">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.75"/></svg>
+            Copy
+          </button>
+        </div>
+        <textarea class="panel-textarea" id="plain-input" placeholder="Type or paste text here — the Base64 on the right updates automatically..."></textarea>
+      </div>
+
+      <div class="panel-arrow" aria-hidden="true">⇄</div>
+
+      <div class="panel-col">
+        <div class="panel-header">
+          <span class="panel-label">Base64</span>
+          <button class="btn-panel-copy" data-target="b64-input" title="Copy">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.75"/></svg>
+            Copy
+          </button>
+        </div>
+        <textarea class="panel-textarea mono" id="b64-input" placeholder="Or paste Base64 here — the plain text on the left updates automatically..."></textarea>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div class="result error hidden" id="decode-error">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.75"/><line x1="15" y1="9" x2="9" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><line x1="9" y1="9" x2="15" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+      <span>The Base64 you pasted doesn't seem valid. Make sure the text is properly encoded Base64.</span>
+    </div>
+
+    <!-- File input -->
+    <div class="file-section">
+      <div class="file-header">
+        <h2 class="file-title">Encode a file</h2>
+        <p class="file-desc">Drag &amp; drop any file (images, PDFs, etc.) to convert it to Base64. Useful for embedding in HTML or data URLs.</p>
+      </div>
+      <div class="drop-zone" id="drop-zone">
+        <div class="drop-content" id="drop-content">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" stroke-width="1.5"/><polyline points="17 8 12 3 7 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><line x1="12" y1="3" x2="12" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>Drop a file here, or <label class="drop-browse" for="file-input">browse</label></span>
+          <input type="file" id="file-input" style="display:none" />
+        </div>
+      </div>
+      <div class="file-result hidden" id="file-result">
+        <div class="file-info" id="file-info"></div>
+        <div class="hash-output-mono" id="file-b64"></div>
+        <div class="file-actions">
+          <button class="btn-copy-file" id="btn-copy-file">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.75"/></svg>
+            Copy Base64
+          </button>
+          <button class="btn-copy-dataurl" id="btn-copy-dataurl">Copy as data URL</button>
+        </div>
+      </div>
+    </div>
+
+    <details class="explainer">
+      <summary>How does this work?</summary>
+      <div class="explainer-body">
+        <div class="explainer-section">
+          <div class="explainer-label">What it does</div>
+          <p>Base64 converts binary data or text into a string of 64 printable ASCII characters (A–Z, a–z, 0–9, +, /). It is not encryption — anyone can decode it instantly.</p>
+        </div>
+        <div class="explainer-section">
+          <div class="explainer-label">How it works</div>
+          <p>Every 3 bytes of input become 4 Base64 characters. This means Base64 output is always about 33% larger than the original. The <code>=</code> padding at the end aligns the output to a multiple of 4 characters.</p>
+        </div>
+        <div class="explainer-section">
+          <div class="explainer-label">URL-safe mode</div>
+          <p>Standard Base64 uses <code>+</code> and <code>/</code> which have special meaning in URLs. URL-safe mode replaces them with <code>-</code> and <code>_</code>, making the output safe to use in URLs and filenames without percent-encoding.</p>
+        </div>
+        <div class="explainer-section">
+          <div class="explainer-label">When to use</div>
+          <p>Embedding images in HTML/CSS as data URIs, passing binary data through JSON APIs, reading JWT tokens (they are Base64url-encoded), encoding email attachments (MIME), or storing binary data in text-only formats.</p>
+        </div>
+      </div>
+    </details>
+  </div>
+</ToolLayout>
+
+<style>
+.tool-wrap { display: flex; flex-direction: column; gap: 1.5rem; }
+
+/* Top bar */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+  user-select: none;
+  color: var(--ink);
+}
+.toggle-label input { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  width: 40px; height: 22px;
+  border-radius: 99px;
+  background: var(--border-strong);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.toggle-thumb {
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.15s;
+  box-shadow: 0 1px 3px oklch(14% 0.02 260 / 0.2);
+}
+.toggle-label input:checked ~ .toggle-track { background: var(--accent); }
+.toggle-label input:checked ~ .toggle-track .toggle-thumb { transform: translateX(18px); }
+.toggle-label code {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  background: var(--border);
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+}
+.byte-count {
+  font-size: 0.8125rem;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Two-panel layout */
+.panels {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+.panel-col { display: flex; flex-direction: column; gap: 0; }
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 0.5rem 0.875rem;
+}
+.panel-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+.btn-panel-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: none;
+  border: none;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
+  transition: background 0.15s, color 0.15s;
+}
+.btn-panel-copy:hover { background: var(--border); color: var(--ink); }
+.panel-textarea {
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  padding: 0.875rem;
+  color: var(--ink);
+  width: 100%;
+  height: 220px;
+  resize: vertical;
+  line-height: 1.6;
+  transition: border-color 0.15s;
+}
+.panel-textarea.mono { font-family: var(--font-mono); font-size: 0.8rem; }
+.panel-textarea:focus { outline: none; border-color: var(--accent); }
+.panel-arrow {
+  align-self: center;
+  font-size: 1.25rem;
+  color: var(--ink-faint);
+  padding-top: 2.5rem;
+}
+
+/* Error */
+.result {
+  border-radius: var(--radius-lg); padding: 1rem 1.25rem;
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  font-size: 0.9375rem; font-weight: 500;
+  animation: slideUp 0.25s ease-out;
+}
+.result.hidden { display: none; }
+.result.error {
+  background: oklch(95% 0.05 15); border: 1.5px solid oklch(80% 0.1 15);
+  color: oklch(35% 0.15 15);
+}
+
+/* File section */
+.file-section {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.file-header { display: flex; flex-direction: column; gap: 0.375rem; }
+.file-title { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.02em; }
+.file-desc { font-size: 0.875rem; color: var(--ink-muted); }
+
+.drop-zone {
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius);
+  padding: 2rem;
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s;
+  cursor: pointer;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--accent);
+  background: oklch(97% 0.01 27);
+}
+.drop-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+.drop-browse {
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.file-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  animation: slideUp 0.25s ease-out;
+}
+.file-result.hidden { display: none; }
+.file-info {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.hash-output-mono {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  max-height: 120px;
+  overflow-y: auto;
+  word-break: break-all;
+  line-height: 1.7;
+  color: var(--ink);
+}
+.file-actions { display: flex; gap: 0.625rem; flex-wrap: wrap; }
+.btn-copy-file, .btn-copy-dataurl {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  background: var(--ink); color: var(--paper);
+  border: none; border-radius: var(--radius);
+  padding: 0.5rem 1rem; font-family: var(--font-body);
+  font-size: 0.875rem; font-weight: 600;
+  cursor: pointer; transition: background 0.15s;
+}
+.btn-copy-file:hover, .btn-copy-dataurl:hover { background: oklch(22% 0.02 260); }
+.btn-copy-dataurl { background: var(--paper-warm); color: var(--ink); border: 1.5px solid var(--border); }
+.btn-copy-dataurl:hover { background: var(--border); }
+
+.explainer {
+  border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem;
+}
+.explainer summary {
+  font-size: 0.875rem; font-weight: 600; color: var(--ink-muted);
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.5rem;
+}
+.explainer summary::before {
+  content: '?'; display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%; background: var(--border);
+  font-size: 0.7rem; font-weight: 700; flex-shrink: 0;
+}
+.explainer[open] summary { color: var(--ink); margin-bottom: 0.75rem; }
+.explainer p { font-size: 0.9rem; color: var(--ink-muted); line-height: 1.7; }
+.explainer-body { display: flex; flex-direction: column; gap: 0.875rem; }
+.explainer-section {}
+.explainer-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  margin-bottom: 0.25rem;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 600px) {
+  .panels { grid-template-columns: 1fr; }
+  .panel-arrow { display: none; }
+}
+</style>
+
+<script>
+const plainInput = document.getElementById('plain-input') as HTMLTextAreaElement;
+const b64Input = document.getElementById('b64-input') as HTMLTextAreaElement;
+const urlSafe = document.getElementById('url-safe') as HTMLInputElement;
+const byteCount = document.getElementById('byte-count')!;
+const decodeError = document.getElementById('decode-error')!;
+
+let isUpdating = false;
+
+function toBase64(text: string, safe: boolean): string {
+  const bytes = new TextEncoder().encode(text);
+  let b64 = btoa(String.fromCharCode(...bytes));
+  if (safe) b64 = b64.replace(/\+/g, '-').replace(/\//g, '_');
+  return b64;
+}
+
+function fromBase64(b64: string): string {
+  const normalised = b64.replace(/-/g, '+').replace(/_/g, '/');
+  const bytes = Uint8Array.from(atob(normalised), c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function updateByteCount(text: string) {
+  const bytes = new TextEncoder().encode(text).length;
+  byteCount.textContent = `${text.length} character${text.length !== 1 ? 's' : ''} · ${bytes} byte${bytes !== 1 ? 's' : ''}`;
+}
+
+plainInput.addEventListener('input', () => {
+  if (isUpdating) return;
+  isUpdating = true;
+  decodeError.classList.add('hidden');
+  const text = plainInput.value;
+  b64Input.value = text ? toBase64(text, urlSafe.checked) : '';
+  updateByteCount(text);
+  isUpdating = false;
+});
+
+b64Input.addEventListener('input', () => {
+  if (isUpdating) return;
+  isUpdating = true;
+  decodeError.classList.add('hidden');
+  const b64 = b64Input.value.trim();
+  if (!b64) { plainInput.value = ''; byteCount.textContent = '—'; isUpdating = false; return; }
+  try {
+    const text = fromBase64(b64);
+    plainInput.value = text;
+    updateByteCount(text);
+  } catch {
+    decodeError.classList.remove('hidden');
+  }
+  isUpdating = false;
+});
+
+urlSafe.addEventListener('change', () => {
+  if (plainInput.value) {
+    b64Input.value = toBase64(plainInput.value, urlSafe.checked);
+  } else if (b64Input.value) {
+    // Re-encode current b64 with new mode
+    const text = plainInput.value;
+    if (text) b64Input.value = toBase64(text, urlSafe.checked);
+  }
+});
+
+// ── Copy buttons ──────────────────────────────────────────────────────────
+document.querySelectorAll<HTMLButtonElement>('.btn-panel-copy').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const target = document.getElementById(btn.dataset.target!) as HTMLTextAreaElement;
+    await navigator.clipboard.writeText(target.value);
+    const orig = btn.innerHTML;
+    btn.textContent = '✓';
+    setTimeout(() => { btn.innerHTML = orig; }, 2000);
+  });
+});
+
+// ── File drag & drop ──────────────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone')!;
+const fileInput = document.getElementById('file-input') as HTMLInputElement;
+const fileResult = document.getElementById('file-result')!;
+const fileInfo = document.getElementById('file-info')!;
+const fileB64 = document.getElementById('file-b64')!;
+let currentFileB64 = '';
+let currentFileType = '';
+
+function handleFile(file: File) {
+  fileInfo.textContent = `${file.name} · ${(file.size / 1024).toFixed(1)} KB · ${file.type || 'unknown type'}`;
+  currentFileType = file.type || 'application/octet-stream';
+  const reader = new FileReader();
+  reader.onload = () => {
+    const result = reader.result as string;
+    const b64Part = result.split(',')[1];
+    currentFileB64 = b64Part;
+    fileB64.textContent = urlSafe.checked ? b64Part.replace(/\+/g, '-').replace(/\//g, '_') : b64Part;
+    fileResult.classList.remove('hidden');
+  };
+  reader.readAsDataURL(file);
+}
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer?.files[0];
+  if (file) handleFile(file);
+});
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => { if (fileInput.files?.[0]) handleFile(fileInput.files[0]); });
+
+document.getElementById('btn-copy-file')!.addEventListener('click', async () => {
+  await navigator.clipboard.writeText(currentFileB64);
+  const btn = document.getElementById('btn-copy-file')!;
+  const orig = btn.innerHTML;
+  btn.textContent = '✓ Copied!';
+  setTimeout(() => { btn.innerHTML = orig; }, 2000);
+});
+
+document.getElementById('btn-copy-dataurl')!.addEventListener('click', async () => {
+  const dataUrl = `data:${currentFileType};base64,${currentFileB64}`;
+  await navigator.clipboard.writeText(dataUrl);
+  const btn = document.getElementById('btn-copy-dataurl')!;
+  const orig = btn.textContent!;
+  btn.textContent = '✓ Copied!';
+  setTimeout(() => { btn.textContent = orig; }, 2000);
+});
+</script>

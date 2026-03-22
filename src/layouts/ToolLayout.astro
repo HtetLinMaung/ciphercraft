@@ -1,0 +1,231 @@
+---
+export interface Props {
+  title: string;
+  subtitle: string;
+  description?: string;
+}
+const { title, subtitle, description } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content={description ?? subtitle} />
+  <title>{title} — CipherCraft Tools</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-inner">
+      <a href="/" class="nav-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="6" fill="var(--accent)"/>
+          <path d="M16 6a6 6 0 0 0-6 6v2H8v12h16V14h-2v-2a6 6 0 0 0-6-6zm0 3a3 3 0 0 1 3 3v2h-6v-2a3 3 0 0 1 3-3zm0 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="white"/>
+        </svg>
+        <span>CipherCraft</span>
+      </a>
+      <div class="nav-links" id="web-nav-links">
+        <a href="/algorithms/aes" class="nav-link">AES</a>
+        <a href="/algorithms/rsa" class="nav-link">RSA</a>
+        <a href="/algorithms/ecc" class="nav-link">ECC</a>
+        <a href="/algorithms/hashing" class="nav-link">Hashing</a>
+        <a href="/algorithms/tls" class="nav-link">TLS</a>
+        <a href="/tools" class="nav-link nav-link-tools">Tools</a>
+      </div>
+      <div class="nav-links" id="app-nav-links" style="display:none">
+        <a href="index.html" class="nav-link nav-link-tools">All Tools</a>
+        <a href="encrypt-text.html" class="nav-link">Encrypt</a>
+        <a href="password-hasher.html" class="nav-link">Hash Password</a>
+        <a href="password-generator.html" class="nav-link">Generator</a>
+        <a href="hash-generator.html" class="nav-link">Hash</a>
+        <a href="hmac-generator.html" class="nav-link">HMAC</a>
+        <a href="base64.html" class="nav-link">Base64</a>
+      </div>
+      <a href="/tools" class="nav-back" id="web-nav-back">← All tools</a>
+      <a href="index.html" class="nav-back" id="app-nav-back" style="display:none">← All tools</a>
+    </div>
+  </nav>
+
+  <div class="tool-hero">
+    <div class="tool-hero-inner">
+      <div class="trust-badge">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Everything runs in your browser. Nothing is sent to any server.
+      </div>
+      <h1 class="tool-title">{title}</h1>
+      <p class="tool-subtitle">{subtitle}</p>
+    </div>
+  </div>
+
+  <main class="tool-main">
+    <div class="tool-content">
+      <slot />
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="6" fill="var(--accent)"/>
+          <path d="M16 6a6 6 0 0 0-6 6v2H8v12h16V14h-2v-2a6 6 0 0 0-6-6zm0 3a3 3 0 0 1 3 3v2h-6v-2a3 3 0 0 1 3-3zm0 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="white"/>
+        </svg>
+        <span>CipherCraft</span>
+      </div>
+      <p class="footer-note">All tools run locally in your browser — your data never leaves your device.</p>
+    </div>
+  </footer>
+</body>
+</html>
+
+<script>
+  // Detect Tauri desktop app environment
+  if ('__TAURI_INTERNALS__' in window || '__TAURI__' in window) {
+    document.getElementById('web-nav-links')!.style.display = 'none';
+    document.getElementById('app-nav-links')!.style.display = 'flex';
+    document.getElementById('web-nav-back')!.style.display = 'none';
+    document.getElementById('app-nav-back')!.style.display = '';
+    // Also update trust badge to say "desktop app" instead of "browser"
+    const badge = document.querySelector('.trust-badge');
+    if (badge) badge.textContent = '🔒 Everything runs locally on your device. Nothing is sent to any server.';
+  }
+</script>
+
+<style is:global>
+  @import '../styles/global.css';
+</style>
+
+<style>
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: oklch(97% 0.008 85 / 0.94);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 2rem;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  justify-content: space-between;
+}
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  flex-shrink: 0;
+}
+.nav-links {
+  display: flex;
+  gap: 0.125rem;
+  flex: 1;
+  justify-content: center;
+}
+.nav-link {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  border-radius: var(--radius);
+  transition: color 0.15s, background 0.15s;
+}
+.nav-link:hover { color: var(--ink); background: var(--border); }
+.nav-link-tools {
+  color: var(--accent);
+  background: oklch(93% 0.04 27);
+}
+.nav-link-tools:hover { background: oklch(88% 0.07 27); color: var(--accent); }
+.nav-back {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+  transition: color 0.15s;
+}
+.nav-back:hover { color: var(--ink); }
+
+.tool-hero {
+  background: var(--paper-warm);
+  border-bottom: 1px solid var(--border);
+  padding: 3rem 2rem 2.5rem;
+}
+.tool-hero-inner {
+  max-width: 680px;
+  margin: 0 auto;
+}
+.trust-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: oklch(35% 0.15 140);
+  background: oklch(92% 0.07 140);
+  padding: 0.3rem 0.75rem;
+  border-radius: 99px;
+  margin-bottom: 1.25rem;
+}
+.tool-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.875rem, 4vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin-bottom: 0.625rem;
+}
+.tool-subtitle {
+  font-size: 1.0625rem;
+  color: var(--ink-muted);
+  line-height: 1.65;
+  max-width: 52ch;
+}
+
+.tool-main {
+  padding: 3rem 2rem 6rem;
+}
+.tool-content {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 1.5rem 2rem;
+}
+.footer-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+.footer-note { font-size: 0.8125rem; color: var(--ink-faint); }
+
+@media (max-width: 768px) {
+  .nav-links { display: none; }
+  .tool-hero { padding: 2rem 1.5rem; }
+  .tool-main { padding: 2rem 1.25rem 4rem; }
+}
+</style>

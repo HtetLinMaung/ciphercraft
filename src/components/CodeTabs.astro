@@ -1,0 +1,193 @@
+---
+import { Code } from 'astro:components';
+
+export interface Props {
+  rust?: string;
+  js?: string;
+  ts?: string;
+  csharp?: string;
+  java?: string;
+  go?: string;
+  label?: string;
+}
+const { rust, js, ts, csharp, java, go, label = '' } = Astro.props;
+
+const tabs = [
+  { id: 'js',     label: 'JavaScript', code: js,     lang: 'js',     color: '#f0c000' },
+  { id: 'ts',     label: 'TypeScript', code: ts,     lang: 'ts',     color: '#3178c6' },
+  { id: 'rust',   label: 'Rust',       code: rust,   lang: 'rust',   color: '#e25b33' },
+  { id: 'go',     label: 'Go',         code: go,     lang: 'go',     color: '#00add8' },
+  { id: 'csharp', label: 'C#',         code: csharp, lang: 'csharp', color: '#9b4f96' },
+  { id: 'java',   label: 'Java',       code: java,   lang: 'java',   color: '#e76f00' },
+].filter(t => t.code) as { id: string; label: string; code: string; lang: string; color: string }[];
+
+const uid = `ct-${Math.random().toString(36).slice(2,8)}`;
+---
+
+<div class="code-tabs" id={uid}>
+  {label && <div class="code-tabs-label">{label}</div>}
+  <div class="tabs-header" role="tablist">
+    {tabs.map((tab, i) => (
+      <button
+        role="tab"
+        class={`tab-btn ${i === 0 ? 'active' : ''}`}
+        data-target={`${uid}-${tab.id}`}
+        style={`--lang-color: ${tab.color}`}
+        aria-selected={i === 0 ? 'true' : 'false'}
+      >
+        <span class="lang-dot"></span>
+        {tab.label}
+      </button>
+    ))}
+    <button class="copy-btn" data-copy-target={uid} title="Copy code">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+        <rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+      <span class="copy-label">Copy</span>
+    </button>
+  </div>
+  <div class="tabs-body">
+    {tabs.map((tab, i) => (
+      <div
+        role="tabpanel"
+        class={`tab-panel ${i === 0 ? 'active' : ''}`}
+        id={`${uid}-${tab.id}`}
+      >
+        <Code
+          code={tab.code}
+          lang={tab.lang as any}
+          theme="one-dark-pro"
+        />
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+.code-tabs {
+  border-radius: var(--radius-lg);
+  border: 1.5px solid oklch(28% 0.025 260);
+  overflow: hidden;
+  margin: 1.5rem 0;
+}
+.code-tabs-label {
+  background: oklch(22% 0.02 260);
+  color: oklch(55% 0.02 260);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid oklch(28% 0.025 260);
+}
+.tabs-header {
+  display: flex;
+  align-items: center;
+  background: oklch(20% 0.025 260);
+  border-bottom: 1px solid oklch(28% 0.025 260);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs-header::-webkit-scrollbar { display: none; }
+.tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.625rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: oklch(58% 0.02 260);
+  background: none;
+  border: none;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tab-btn:hover { color: oklch(80% 0.02 260); }
+.tab-btn.active {
+  color: oklch(92% 0.02 85);
+  border-bottom-color: var(--lang-color, var(--accent));
+}
+.lang-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--lang-color, oklch(60% 0.05 260));
+  flex-shrink: 0;
+}
+.copy-btn {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: oklch(55% 0.02 260);
+  background: none;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s;
+}
+.copy-btn:hover { color: oklch(80% 0.02 260); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* Override Shiki's default pre styles to fit our container */
+.tab-panel :global(pre) {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  padding: 1.375rem 1.5rem !important;
+  font-family: var(--font-mono) !important;
+  font-size: 0.8rem !important;
+  line-height: 1.75 !important;
+  overflow-x: auto;
+  background: oklch(17% 0.022 260) !important;
+}
+.tab-panel :global(pre code) {
+  font-size: inherit !important;
+  font-family: inherit !important;
+  background: none !important;
+  padding: 0 !important;
+  counter-reset: none;
+}
+</style>
+
+<script>
+document.querySelectorAll('.code-tabs').forEach(container => {
+  const uid = container.id;
+
+  // Tab switching
+  container.querySelectorAll<HTMLButtonElement>('.tab-btn[data-target]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.target!;
+      container.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      container.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      document.getElementById(target)?.classList.add('active');
+    });
+  });
+
+  // Copy — grab text content, stripping HTML
+  const copyBtn = container.querySelector<HTMLButtonElement>('.copy-btn');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', () => {
+      const active = container.querySelector<HTMLElement>('.tab-panel.active pre code');
+      const text = active?.textContent ?? '';
+      navigator.clipboard.writeText(text).then(() => {
+        const lbl = copyBtn.querySelector('.copy-label')!;
+        lbl.textContent = 'Copied!';
+        setTimeout(() => { lbl.textContent = 'Copy'; }, 2000);
+      });
+    });
+  }
+});
+</script>

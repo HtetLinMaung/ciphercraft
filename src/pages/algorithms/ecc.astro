@@ -1,0 +1,501 @@
+---
+import Base from '../../layouts/Base.astro';
+import AlgoLayout from '../../components/AlgoLayout.astro';
+import CodeTabs from '../../components/CodeTabs.astro';
+
+const rustEcc = `// Cargo.toml:
+// [dependencies]
+// x25519-dalek = "2"
+// ed25519-dalek = "2"
+// rand = "0.8"
+
+// ── ECDH Key Exchange (X25519) ──────────────────────────────────────────────
+use x25519_dalek::{EphemeralSecret, PublicKey};
+use rand::rngs::OsRng;
+
+fn ecdh_example() {
+    // Alice's ephemeral key pair
+    let alice_secret = EphemeralSecret::random_from_rng(OsRng);
+    let alice_public = PublicKey::from(&alice_secret);
+
+    // Bob's ephemeral key pair
+    let bob_secret = EphemeralSecret::random_from_rng(OsRng);
+    let bob_public = PublicKey::from(&bob_secret);
+
+    // Both compute the same shared secret
+    let alice_shared = alice_secret.diffie_hellman(&bob_public);
+    let bob_shared   = bob_secret.diffie_hellman(&alice_public);
+
+    assert_eq!(alice_shared.as_bytes(), bob_shared.as_bytes());
+    println!("Shared secret derived successfully!");
+    // Then derive an AES key: HKDF(alice_shared.as_bytes(), ...)
+}
+
+// ── Ed25519 Signatures ──────────────────────────────────────────────────────
+use ed25519_dalek::{SigningKey, Signer, VerifyingKey, Verifier, Signature};
+
+fn ed25519_example() {
+    let signing_key   = SigningKey::generate(&mut OsRng);
+    let verifying_key = signing_key.verifying_key();
+
+    let message   = b"Signed by Alice";
+    let signature: Signature = signing_key.sign(message);
+
+    verifying_key.verify(message, &signature).expect("invalid signature");
+    println!("Ed25519 signature verified!");
+
+    // Serialize keys for storage
+    let private_bytes = signing_key.to_bytes();
+    let public_bytes  = verifying_key.to_bytes();
+}`;
+
+const jsEcc = `// Node.js built-in crypto — ECDH and ECDSA
+import { createECDH, createSign, createVerify, generateKeyPairSync } from 'node:crypto';
+
+// ── ECDH Key Exchange ───────────────────────────────────────────────────────
+const alice = createECDH('prime256v1');  // P-256 curve
+alice.generateKeys();
+
+const bob = createECDH('prime256v1');
+bob.generateKeys();
+
+// Exchange public keys
+const aliceShared = alice.computeSecret(bob.getPublicKey());
+const bobShared   = bob.computeSecret(alice.getPublicKey());
+
+console.log('Secrets match:', aliceShared.equals(bobShared));
+// Use HKDF to derive symmetric keys from the shared secret
+
+// ── ECDSA Signatures ────────────────────────────────────────────────────────
+const { privateKey, publicKey } = generateKeyPairSync('ec', {
+  namedCurve: 'P-256',
+  publicKeyEncoding:  { type: 'spki',  format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+});
+
+const data = Buffer.from('Document to sign');
+const sign = createSign('SHA256');
+sign.update(data);
+const signature = sign.sign(privateKey);
+
+const verify = createVerify('SHA256');
+verify.update(data);
+console.log('Valid:', verify.verify(publicKey, signature));`;
+
+const tsEcc = `// TypeScript — Web Crypto API (ECDH + ECDSA with P-256)
+// Note: for Ed25519 in browsers, use @noble/ed25519 — Web Crypto ECDH uses P-256/P-384
+
+// ── ECDH Key Exchange ───────────────────────────────────────────────────────
+async function ecdhKeyExchange() {
+  // Generate Alice's key pair
+  const aliceKeys = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    ['deriveKey', 'deriveBits']
+  );
+
+  // Generate Bob's key pair
+  const bobKeys = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    ['deriveKey', 'deriveBits']
+  );
+
+  // Alice derives shared key using Bob's public key
+  const aliceShared = await crypto.subtle.deriveKey(
+    { name: 'ECDH', public: bobKeys.publicKey },
+    aliceKeys.privateKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+  // Bob does the same with Alice's public key — results are identical
+  return aliceShared; // AES-256 key, ready to use
+}
+
+// ── ECDSA Signatures ────────────────────────────────────────────────────────
+async function ecdsaSignVerify() {
+  const { privateKey, publicKey } = await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign', 'verify']
+  );
+
+  const data = new TextEncoder().encode('Document to sign');
+  const sig  = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, data);
+  const ok   = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, sig, data);
+  console.log('Signature valid:', ok);
+}`;
+
+const csharpEcc = `// .NET 6+ — ECDiffieHellman + ECDsa built-in
+using System.Security.Cryptography;
+using System.Text;
+
+// ── ECDH Key Exchange ───────────────────────────────────────────────────────
+using var alice = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+using var bob   = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+
+// Exchange public keys (in practice, over a network)
+var alicePublicKey = alice.PublicKey;
+var bobPublicKey   = bob.PublicKey;
+
+// Each side derives the same shared secret
+byte[] aliceSecret = alice.DeriveKeyMaterial(bobPublicKey);
+byte[] bobSecret   = bob.DeriveKeyMaterial(alicePublicKey);
+
+Console.WriteLine("Secrets match: " + aliceSecret.SequenceEqual(bobSecret));
+// Then derive an AES key from aliceSecret using HKDF
+
+// ── ECDSA Signatures ────────────────────────────────────────────────────────
+using var ecKey  = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+var data         = Encoding.UTF8.GetBytes("Document to sign");
+var signature    = ecKey.SignData(data, HashAlgorithmName.SHA256);
+var isValid      = ecKey.VerifyData(data, signature, HashAlgorithmName.SHA256);
+Console.WriteLine("Signature valid: " + isValid);`;
+
+const javaEcc = `// Java 11+ — java.security.interfaces for ECC
+import java.security.*;
+import javax.crypto.*;
+import javax.crypto.spec.*;
+import java.util.Arrays;
+
+public class EccExample {
+    // ── ECDH Key Exchange ───────────────────────────────────────────────────
+    static void ecdhExample() throws Exception {
+        KeyPairGenerator gen = KeyPairGenerator.getInstance("EC");
+        gen.initialize(256); // P-256
+
+        KeyPair alice = gen.generateKeyPair();
+        KeyPair bob   = gen.generateKeyPair();
+
+        KeyAgreement aliceKA = KeyAgreement.getInstance("ECDH");
+        aliceKA.init(alice.getPrivate());
+        aliceKA.doPhase(bob.getPublic(), true);
+        byte[] aliceSecret = aliceKA.generateSecret();
+
+        KeyAgreement bobKA = KeyAgreement.getInstance("ECDH");
+        bobKA.init(bob.getPrivate());
+        bobKA.doPhase(alice.getPublic(), true);
+        byte[] bobSecret = bobKA.generateSecret();
+
+        System.out.println("Secrets match: " + Arrays.equals(aliceSecret, bobSecret));
+    }
+
+    // ── ECDSA Signatures ────────────────────────────────────────────────────
+    static void ecdsaExample() throws Exception {
+        KeyPairGenerator gen = KeyPairGenerator.getInstance("EC");
+        gen.initialize(256);
+        KeyPair pair = gen.generateKeyPair();
+
+        byte[] data = "Document to sign".getBytes();
+
+        Signature sign = Signature.getInstance("SHA256withECDSA");
+        sign.initSign(pair.getPrivate());
+        sign.update(data);
+        byte[] sig = sign.sign();
+
+        sign.initVerify(pair.getPublic());
+        sign.update(data);
+        System.out.println("Valid: " + sign.verify(sig));
+    }
+}`;
+
+const goEcc = `// Go standard library — crypto/ecdh + crypto/ecdsa
+package main
+
+import (
+    "crypto/ecdh"
+    "crypto/ecdsa"
+    "crypto/elliptic"
+    "crypto/rand"
+    "crypto/sha256"
+    "fmt"
+)
+
+// ── ECDH Key Exchange (X25519) ──────────────────────────────────────────────
+func ecdhExample() {
+    curve := ecdh.X25519()
+
+    aliceKey, _ := curve.GenerateKey(rand.Reader)
+    bobKey, _   := curve.GenerateKey(rand.Reader)
+
+    aliceShared, _ := aliceKey.ECDH(bobKey.PublicKey())
+    bobShared, _   := bobKey.ECDH(aliceKey.PublicKey())
+
+    fmt.Println("Secrets match:", string(aliceShared) == string(bobShared))
+    // Derive AES key from shared secret using HKDF
+}
+
+// ── ECDSA Signatures ────────────────────────────────────────────────────────
+func ecdsaExample() {
+    privKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+    data       := []byte("Document to sign")
+    hash       := sha256.Sum256(data)
+
+    sig, _ := ecdsa.SignASN1(rand.Reader, privKey, hash[:])
+    valid  := ecdsa.VerifyASN1(&privKey.PublicKey, hash[:], sig)
+    fmt.Println("Signature valid:", valid)
+}`;
+---
+
+<Base title="ECC & Ed25519 — Elliptic Curve Cryptography">
+  <AlgoLayout
+    title="ECC & Ed25519"
+    subtitle="Elliptic Curve Cryptography"
+    tag="Asymmetric"
+    difficulty="Intermediate"
+    description="Elliptic curve cryptography delivers RSA-equivalent security with much smaller keys. A 256-bit ECC key matches the security of a 3072-bit RSA key — and runs significantly faster."
+  >
+
+    <section class="content-section" id="what-is-ecc">
+      <h2>Why ECC over RSA?</h2>
+      <div class="comparison-cards">
+        <div class="compare-card">
+          <div class="compare-header rsa">RSA-3072</div>
+          <div class="compare-body">
+            <div class="compare-row"><span>Key size</span><strong>3072 bits</strong></div>
+            <div class="compare-row"><span>Sign ops</span><strong>~800/sec</strong></div>
+            <div class="compare-row"><span>Verify ops</span><strong>~5,000/sec</strong></div>
+            <div class="compare-row"><span>Security</span><strong>128-bit</strong></div>
+          </div>
+        </div>
+        <div class="compare-vs">≡</div>
+        <div class="compare-card highlight">
+          <div class="compare-header ecc">P-256 / Ed25519</div>
+          <div class="compare-body">
+            <div class="compare-row"><span>Key size</span><strong>256 bits</strong></div>
+            <div class="compare-row"><span>Sign ops</span><strong>~14,000/sec</strong></div>
+            <div class="compare-row"><span>Verify ops</span><strong>~40,000/sec</strong></div>
+            <div class="compare-row"><span>Security</span><strong>128-bit</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section" id="curves">
+      <h2>Choosing a curve</h2>
+
+      <div class="curve-grid">
+        <div class="curve-card recommended">
+          <div class="curve-name">X25519</div>
+          <div class="curve-use">ECDH key exchange</div>
+          <div class="curve-desc">Designed for Diffie-Hellman. Immune to timing attacks by construction. Used in TLS 1.3, Signal, WireGuard.</div>
+          <div class="curve-badge good">Recommended</div>
+        </div>
+        <div class="curve-card recommended">
+          <div class="curve-name">Ed25519</div>
+          <div class="curve-use">Signatures</div>
+          <div class="curve-desc">Extremely fast, deterministic signing, no IV needed. Used in SSH keys, JWTs (EdDSA), Ethereum, age.</div>
+          <div class="curve-badge good">Recommended</div>
+        </div>
+        <div class="curve-card">
+          <div class="curve-name">P-256</div>
+          <div class="curve-use">ECDH + ECDSA</div>
+          <div class="curve-desc">NIST standard, widely supported. Good choice when compatibility with older systems matters (TLS, browsers).</div>
+          <div class="curve-badge ok">Good</div>
+        </div>
+        <div class="curve-card">
+          <div class="curve-name">P-384 / P-521</div>
+          <div class="curve-use">High-security contexts</div>
+          <div class="curve-desc">Larger key sizes for government/classified requirements. Use P-256/X25519 for most applications.</div>
+          <div class="curve-badge ok">Niche</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ECDH Playground -->
+    <section class="content-section" id="playground">
+      <h2>Interactive Playground</h2>
+      <p>Simulate a complete ECDH key exchange between Alice and Bob using the Web Crypto API (P-256).</p>
+
+      <div class="playground">
+        <div class="pg-header">
+          <span class="pg-title">ECDH Key Exchange Simulation</span>
+          <span class="pg-badge">Web Crypto API</span>
+        </div>
+        <div class="ecdh-demo">
+          <div class="ecdh-party" id="alice-party">
+            <div class="party-header alice">Alice</div>
+            <div class="party-body">
+              <div class="party-key-row">
+                <span class="party-key-label">Public key:</span>
+                <code class="party-key-val" id="alice-pub">—</code>
+              </div>
+              <div class="party-key-row">
+                <span class="party-key-label">Shared secret:</span>
+                <code class="party-key-val" id="alice-shared">—</code>
+              </div>
+            </div>
+          </div>
+          <div class="ecdh-middle">
+            <div class="exchange-arrow" id="exchange-arrow">
+              <div class="arr-label">Exchange public keys</div>
+              <svg width="120" height="40" viewBox="0 0 120 40">
+                <path d="M10 20 L110 20" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+                <path d="M100 14 L110 20 L100 26" stroke="var(--accent)" stroke-width="1.5" fill="none"/>
+                <path d="M20 14 L10 20 L20 26" stroke="var(--teal)" stroke-width="1.5" fill="none"/>
+              </svg>
+            </div>
+            <button id="run-ecdh-btn" class="pg-btn-primary">
+              Run ECDH Exchange
+            </button>
+          </div>
+          <div class="ecdh-party" id="bob-party">
+            <div class="party-header bob">Bob</div>
+            <div class="party-body">
+              <div class="party-key-row">
+                <span class="party-key-label">Public key:</span>
+                <code class="party-key-val" id="bob-pub">—</code>
+              </div>
+              <div class="party-key-row">
+                <span class="party-key-label">Shared secret:</span>
+                <code class="party-key-val" id="bob-shared">—</code>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="ecdh-result" class="ecdh-result" style="display:none"></div>
+      </div>
+    </section>
+
+    <section class="content-section" id="code">
+      <h2>Code Examples</h2>
+      <CodeTabs
+        label="ECDH Key Exchange + ECDSA / Ed25519 Signatures"
+        rust={rustEcc}
+        js={jsEcc}
+        ts={tsEcc}
+        csharp={csharpEcc}
+        java={javaEcc}
+        go={goEcc}
+      />
+    </section>
+
+    <div class="next-page">
+      <span class="next-label">Up next</span>
+      <a href="/algorithms/hashing" class="next-card">
+        <div class="next-card-text">
+          <div class="next-card-title">SHA-3 & BLAKE3 — Hashing</div>
+          <div class="next-card-desc">Hash functions, HMACs, and password hashing with Argon2, bcrypt, and scrypt.</div>
+        </div>
+        <span class="next-arrow">→</span>
+      </a>
+    </div>
+
+  </AlgoLayout>
+</Base>
+
+<style>
+  .content-section { margin-bottom: 4rem; }
+  .content-section h2 { font-family: var(--font-display); font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .content-section p { font-size: 1rem; color: var(--ink-muted); line-height: 1.75; margin-bottom: 1rem; max-width: 72ch; }
+
+  .comparison-cards { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1.5rem; align-items: center; margin-top: 1.5rem; max-width: 600px; }
+  .compare-card { border: 1.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .compare-card.highlight { border-color: oklch(62% 0.18 140); }
+  .compare-header { padding: 0.75rem 1.25rem; font-family: var(--font-mono); font-size: 0.875rem; font-weight: 700; }
+  .compare-header.rsa { background: var(--paper-warm); color: var(--ink-muted); }
+  .compare-header.ecc { background: oklch(88% 0.1 140); color: oklch(28% 0.15 140); }
+  .compare-body { padding: 0.75rem 1.25rem; display: flex; flex-direction: column; gap: 0.5rem; }
+  .compare-row { display: flex; justify-content: space-between; font-size: 0.875rem; }
+  .compare-row span { color: var(--ink-muted); }
+  .compare-row strong { color: var(--ink); }
+  .compare-vs { font-size: 1.5rem; color: var(--ink-faint); text-align: center; }
+
+  .curve-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1.5rem; }
+  .curve-card { background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; }
+  .curve-card.recommended { border-color: oklch(72% 0.12 140); }
+  .curve-name { font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; color: var(--ink); margin-bottom: 0.25rem; }
+  .curve-use { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 0.625rem; }
+  .curve-desc { font-size: 0.875rem; color: var(--ink-muted); line-height: 1.6; margin-bottom: 0.75rem; }
+  .curve-badge { display: inline-block; padding: 0.2rem 0.625rem; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
+  .curve-badge.good { background: oklch(88% 0.1 140); color: oklch(28% 0.15 140); }
+  .curve-badge.ok { background: var(--border); color: var(--ink-muted); }
+
+  .playground { border: 1.5px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; background: var(--surface); margin: 1.5rem 0; }
+  .pg-header { background: var(--code-bg); padding: 0.875rem 1.25rem; display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid oklch(28% 0.025 260); }
+  .pg-title { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; color: oklch(88% 0.02 260); }
+  .pg-badge { font-size: 0.6875rem; background: oklch(30% 0.04 195); color: oklch(78% 0.12 195); padding: 0.2rem 0.6rem; border-radius: 99px; font-weight: 600; }
+  .pg-btn-primary { background: var(--accent); color: white; border: none; border-radius: var(--radius); padding: 0.625rem 1.25rem; font-size: 0.875rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: background 0.15s; }
+  .pg-btn-primary:hover { background: oklch(46% 0.22 27); }
+
+  .ecdh-demo { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; padding: 1.5rem; align-items: start; }
+  .ecdh-party { border: 1.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .party-header { padding: 0.625rem 1rem; font-weight: 700; font-size: 0.875rem; }
+  .party-header.alice { background: oklch(90% 0.07 260); color: oklch(30% 0.15 260); }
+  .party-header.bob { background: oklch(90% 0.07 140); color: oklch(28% 0.15 140); }
+  .party-body { padding: 0.875rem; display: flex; flex-direction: column; gap: 0.625rem; }
+  .party-key-row { display: flex; flex-direction: column; gap: 0.25rem; }
+  .party-key-label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-faint); }
+  .party-key-val { font-family: var(--font-mono); font-size: 0.62rem; color: var(--teal); word-break: break-all; line-height: 1.4; }
+  .ecdh-middle { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding-top: 2rem; }
+  .exchange-arrow { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; }
+  .arr-label { font-size: 0.7rem; color: var(--ink-faint); font-weight: 600; }
+  .ecdh-result { margin: 0 1.5rem 1.5rem; padding: 1rem; border-radius: var(--radius); font-weight: 700; font-size: 0.9375rem; }
+  .ecdh-result.match { background: oklch(92% 0.09 140); color: oklch(28% 0.15 140); border: 1.5px solid oklch(82% 0.12 140); }
+
+  .next-page { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+  .next-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-faint); display: block; margin-bottom: 0.75rem; }
+  .next-card { display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.5rem; background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); transition: border-color 0.15s, transform 0.15s; gap: 1rem; }
+  .next-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .next-card-title { font-weight: 700; font-size: 1rem; margin-bottom: 0.25rem; }
+  .next-card-desc { font-size: 0.875rem; color: var(--ink-muted); }
+  .next-arrow { font-size: 1.5rem; color: var(--accent); transition: transform 0.15s; }
+  .next-card:hover .next-arrow { transform: translateX(4px); }
+
+  @media (max-width: 700px) {
+    .comparison-cards { grid-template-columns: 1fr; }
+    .compare-vs { display: none; }
+    .curve-grid { grid-template-columns: 1fr; }
+    .ecdh-demo { grid-template-columns: 1fr; }
+    .ecdh-middle { padding-top: 0; }
+  }
+</style>
+
+<script>
+async function runEcdh() {
+  const btn        = document.getElementById('run-ecdh-btn') as HTMLButtonElement;
+  const alicePub   = document.getElementById('alice-pub')!;
+  const aliceShared = document.getElementById('alice-shared')!;
+  const bobPub     = document.getElementById('bob-pub')!;
+  const bobShared  = document.getElementById('bob-shared')!;
+  const resultEl   = document.getElementById('ecdh-result')!;
+
+  btn.addEventListener('click', async () => {
+    btn.textContent = 'Running…';
+    btn.disabled = true;
+
+    const toHex = (buf: ArrayBuffer) =>
+      Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+
+    const alice = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const bob   = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+
+    const alicePubRaw = await crypto.subtle.exportKey('raw', alice.publicKey);
+    const bobPubRaw   = await crypto.subtle.exportKey('raw', bob.publicKey);
+
+    alicePub.textContent = toHex(alicePubRaw).slice(0, 40) + '…';
+    bobPub.textContent   = toHex(bobPubRaw).slice(0, 40) + '…';
+
+    const aliceBits = await crypto.subtle.deriveBits({ name: 'ECDH', public: bob.publicKey }, alice.privateKey, 256);
+    const bobBits   = await crypto.subtle.deriveBits({ name: 'ECDH', public: alice.publicKey }, bob.privateKey, 256);
+
+    const aliceHex = toHex(aliceBits);
+    const bobHex   = toHex(bobBits);
+
+    aliceShared.textContent = aliceHex.slice(0,32) + '…';
+    bobShared.textContent   = bobHex.slice(0,32) + '…';
+
+    const match = aliceHex === bobHex;
+    resultEl.className = `ecdh-result ${match ? 'match' : 'mismatch'}`;
+    resultEl.textContent = match
+      ? `✓ Both computed the same shared secret! Ready to derive an AES-256 key via HKDF.`
+      : `✗ Mismatch — this shouldn't happen.`;
+    resultEl.style.display = 'block';
+
+    btn.textContent = '↻ Run Again';
+    btn.disabled = false;
+  });
+}
+runEcdh();
+</script>

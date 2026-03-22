@@ -1,0 +1,470 @@
+---
+import ToolLayout from '../../layouts/ToolLayout.astro';
+---
+<ToolLayout
+  title="HMAC Generator"
+  subtitle="An HMAC proves a message hasn't been tampered with AND came from someone who knows the secret key. Used in webhooks, JWTs, and API signatures."
+>
+  <div class="tool-wrap">
+
+    <!-- Tabs -->
+    <div class="tabs" role="tablist">
+      <button class="tab active" id="tab-generate" role="tab" aria-selected="true" aria-controls="panel-generate">Generate HMAC</button>
+      <button class="tab" id="tab-verify" role="tab" aria-selected="false" aria-controls="panel-verify">Verify HMAC</button>
+    </div>
+
+    <!-- Generate panel -->
+    <div class="panel" id="panel-generate" role="tabpanel">
+      <div class="field">
+        <label class="label" for="hmac-message">Message</label>
+        <textarea class="textarea" id="hmac-message" rows="4" placeholder="The message you want to sign..."></textarea>
+      </div>
+
+      <div class="field">
+        <label class="label" for="hmac-key">Secret key</label>
+        <div class="pass-wrap">
+          <input class="input" type="password" id="hmac-key" placeholder="Your secret key (shared with the recipient)..." autocomplete="new-password" />
+          <button class="show-hide" data-target="hmac-key" title="Show / hide">
+            <svg class="eye-show" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" stroke-width="1.75"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75"/></svg>
+            <svg class="eye-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label">Algorithm</div>
+        <div class="algo-pills" role="radiogroup">
+          <button class="algo-pill active" data-algo="SHA-256" role="radio" aria-checked="true">HMAC-SHA256</button>
+          <button class="algo-pill" data-algo="SHA-384" role="radio" aria-checked="false">HMAC-SHA384</button>
+          <button class="algo-pill" data-algo="SHA-512" role="radio" aria-checked="false">HMAC-SHA512</button>
+        </div>
+      </div>
+
+      <button class="btn-action" id="btn-generate-hmac">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg>
+        Generate HMAC
+      </button>
+
+      <div class="result success hidden" id="hmac-result">
+        <div class="result-header">
+          <div class="result-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.75"/></svg>
+            HMAC signature
+          </div>
+          <div class="format-toggle" role="radiogroup">
+            <button class="fmt-btn active" data-fmt="hex">HEX</button>
+            <button class="fmt-btn" data-fmt="base64">BASE64</button>
+          </div>
+        </div>
+        <div class="hash-output-mono" id="hmac-output"></div>
+        <button class="btn-copy-green" id="btn-copy-hmac">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.75"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.75"/></svg>
+          Copy HMAC
+        </button>
+      </div>
+
+      <div class="result error hidden" id="hmac-error">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.75"/><line x1="15" y1="9" x2="9" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><line x1="9" y1="9" x2="15" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+        <span id="hmac-error-msg">Something went wrong. Please try again.</span>
+      </div>
+    </div>
+
+    <!-- Verify panel -->
+    <div class="panel hidden" id="panel-verify" role="tabpanel">
+      <div class="field">
+        <label class="label" for="verify-message">Message</label>
+        <textarea class="textarea" id="verify-message" rows="4" placeholder="The message to verify..."></textarea>
+      </div>
+
+      <div class="field">
+        <label class="label" for="verify-key">Secret key</label>
+        <div class="pass-wrap">
+          <input class="input" type="password" id="verify-key" placeholder="The shared secret key..." autocomplete="current-password" />
+          <button class="show-hide" data-target="verify-key" title="Show / hide">
+            <svg class="eye-show" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" stroke-width="1.75"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75"/></svg>
+            <svg class="eye-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="label" for="expected-hmac">Expected HMAC (hex or Base64)</label>
+        <input class="input" id="expected-hmac" placeholder="Paste the HMAC to verify against..." />
+      </div>
+
+      <div class="field">
+        <div class="label">Algorithm</div>
+        <div class="algo-pills" role="radiogroup" id="verify-algos">
+          <button class="algo-pill active" data-algo="SHA-256" role="radio" aria-checked="true">HMAC-SHA256</button>
+          <button class="algo-pill" data-algo="SHA-384" role="radio" aria-checked="false">HMAC-SHA384</button>
+          <button class="algo-pill" data-algo="SHA-512" role="radio" aria-checked="false">HMAC-SHA512</button>
+        </div>
+      </div>
+
+      <button class="btn-action secondary" id="btn-verify-hmac">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Verify HMAC
+      </button>
+
+      <div class="verify-result hidden" id="verify-match">
+        <span class="verify-icon match">✓</span>
+        <div><strong>Valid!</strong> The HMAC matches — the message is authentic and unmodified.</div>
+      </div>
+      <div class="verify-result hidden" id="verify-nomatch">
+        <span class="verify-icon no-match">✗</span>
+        <div><strong>Invalid.</strong> The HMAC doesn't match — the message may have been tampered with, or the key is wrong.</div>
+      </div>
+      <div class="result error hidden" id="verify-error">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.75"/><line x1="15" y1="9" x2="9" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><line x1="9" y1="9" x2="15" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+        <span id="verify-error-msg">Please fill in all fields.</span>
+      </div>
+    </div>
+
+    <details class="explainer">
+      <summary>When would I use an HMAC?</summary>
+      <p>An HMAC is used when two parties share a secret key and need to verify that a message came from the other party and wasn't changed in transit. Common uses: <strong>webhook signatures</strong> (GitHub, Stripe, Slack all sign payloads with HMAC-SHA256), <strong>JWT signatures</strong> (the HS256 algorithm is HMAC-SHA256), and <strong>API authentication</strong> headers. Unlike a regular hash, an HMAC requires knowing the secret key — so an attacker can't forge a valid HMAC without it.</p>
+    </details>
+  </div>
+</ToolLayout>
+
+<style>
+.tool-wrap { display: flex; flex-direction: column; gap: 1.5rem; }
+
+.tabs {
+  display: flex;
+  gap: 0.375rem;
+  background: var(--paper-warm);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.375rem;
+}
+.tab {
+  flex: 1;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius);
+  border: none;
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.tab.active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.tab:not(.active):hover { background: var(--border); color: var(--ink); }
+
+.panel { display: flex; flex-direction: column; gap: 1.25rem; }
+.panel.hidden { display: none; }
+
+.field { display: flex; flex-direction: column; gap: 0.5rem; }
+.label { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+
+.textarea, .input {
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  color: var(--ink);
+  width: 100%;
+  transition: border-color 0.15s;
+  resize: vertical;
+  line-height: 1.6;
+}
+.textarea:focus, .input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px oklch(52% 0.22 27 / 0.1);
+}
+
+.pass-wrap { position: relative; }
+.pass-wrap .input { padding-right: 2.75rem; }
+.show-hide {
+  position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer; color: var(--ink-muted);
+  padding: 0.25rem; display: flex; align-items: center;
+}
+.show-hide:hover { color: var(--ink); }
+
+.algo-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.algo-pill {
+  padding: 0.4rem 0.875rem;
+  border-radius: 99px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.algo-pill:hover { border-color: var(--accent); color: var(--accent); }
+.algo-pill.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+.btn-action {
+  display: flex; align-items: center; justify-content: center; gap: 0.625rem;
+  background: var(--accent); color: white; border: none; border-radius: var(--radius);
+  padding: 0.875rem 1.75rem; font-family: var(--font-body); font-size: 1rem;
+  font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.15s, box-shadow 0.15s; width: 100%;
+}
+.btn-action:hover {
+  background: oklch(46% 0.22 27); transform: translateY(-1px);
+  box-shadow: 0 6px 20px oklch(52% 0.22 27 / 0.3);
+}
+.btn-action:disabled { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-action.secondary { background: var(--ink); }
+.btn-action.secondary:hover { background: oklch(22% 0.02 260); }
+
+.result {
+  border-radius: var(--radius-lg); padding: 1.25rem;
+  display: flex; flex-direction: column; gap: 0.875rem;
+  animation: slideUp 0.25s ease-out;
+}
+.result.hidden { display: none; }
+.result.success { background: oklch(95% 0.06 140); border: 1.5px solid oklch(80% 0.1 140); }
+.result.error {
+  background: oklch(95% 0.05 15); border: 1.5px solid oklch(80% 0.1 15);
+  color: oklch(35% 0.15 15); flex-direction: row; align-items: flex-start;
+  gap: 0.75rem; font-size: 0.9375rem; font-weight: 500; padding: 1rem 1.25rem;
+}
+.result-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; }
+.result-label {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; color: oklch(35% 0.15 140);
+}
+.format-toggle { display: flex; gap: 0.25rem; }
+.fmt-btn {
+  padding: 0.2rem 0.6rem; border-radius: 4px; border: 1.5px solid oklch(80% 0.1 140);
+  background: transparent; font-family: var(--font-mono); font-size: 0.7rem;
+  font-weight: 700; color: oklch(35% 0.15 140); cursor: pointer; transition: all 0.15s;
+}
+.fmt-btn.active { background: oklch(35% 0.15 140); color: white; border-color: oklch(35% 0.15 140); }
+.hash-output-mono {
+  font-family: var(--font-mono); font-size: 0.8125rem;
+  background: var(--surface); border: 1.5px solid oklch(80% 0.1 140);
+  border-radius: var(--radius); padding: 0.75rem; color: var(--ink);
+  word-break: break-all; line-height: 1.7;
+}
+.btn-copy-green {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  background: oklch(35% 0.15 140); color: white; border: none;
+  border-radius: var(--radius); padding: 0.5rem 1rem; font-family: var(--font-body);
+  font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background 0.15s; align-self: flex-start;
+}
+.btn-copy-green:hover { background: oklch(28% 0.15 140); }
+
+.verify-result {
+  display: flex; align-items: flex-start; gap: 0.875rem;
+  padding: 1rem 1.125rem; border-radius: var(--radius-lg);
+  font-size: 0.9375rem; line-height: 1.5;
+  animation: slideUp 0.25s ease-out;
+}
+.verify-result.hidden { display: none; }
+#verify-match { background: oklch(95% 0.06 140); border: 1.5px solid oklch(80% 0.1 140); color: oklch(28% 0.12 140); }
+#verify-nomatch { background: oklch(95% 0.05 15); border: 1.5px solid oklch(80% 0.1 15); color: oklch(35% 0.15 15); }
+.verify-icon { font-size: 1.375rem; font-weight: 700; flex-shrink: 0; }
+.verify-icon.match { color: oklch(38% 0.15 140); }
+.verify-icon.no-match { color: oklch(38% 0.15 15); }
+
+.explainer {
+  border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem;
+}
+.explainer summary {
+  font-size: 0.875rem; font-weight: 600; color: var(--ink-muted);
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.5rem;
+}
+.explainer summary::before {
+  content: '?'; display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%; background: var(--border);
+  font-size: 0.7rem; font-weight: 700; flex-shrink: 0;
+}
+.explainer[open] summary { color: var(--ink); margin-bottom: 0.75rem; }
+.explainer p { font-size: 0.9rem; color: var(--ink-muted); line-height: 1.7; }
+.explainer strong { color: var(--ink); }
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>
+
+<script>
+// ── Tab switching ──────────────────────────────────────────────────────────
+const tabGen = document.getElementById('tab-generate')!;
+const tabVer = document.getElementById('tab-verify')!;
+const panelGen = document.getElementById('panel-generate')!;
+const panelVer = document.getElementById('panel-verify')!;
+
+tabGen.addEventListener('click', () => {
+  tabGen.classList.add('active'); tabVer.classList.remove('active');
+  panelGen.classList.remove('hidden'); panelVer.classList.add('hidden');
+  tabGen.setAttribute('aria-selected', 'true'); tabVer.setAttribute('aria-selected', 'false');
+});
+tabVer.addEventListener('click', () => {
+  tabVer.classList.add('active'); tabGen.classList.remove('active');
+  panelVer.classList.remove('hidden'); panelGen.classList.add('hidden');
+  tabVer.setAttribute('aria-selected', 'true'); tabGen.setAttribute('aria-selected', 'false');
+});
+
+// ── Show/hide password ─────────────────────────────────────────────────────
+document.querySelectorAll<HTMLButtonElement>('.show-hide').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = document.getElementById(btn.dataset.target!) as HTMLInputElement;
+    const eyeShow = btn.querySelector('.eye-show') as HTMLElement;
+    const eyeHide = btn.querySelector('.eye-hide') as HTMLElement;
+    if (target.type === 'password') {
+      target.type = 'text'; eyeShow.style.display = 'none'; eyeHide.style.display = '';
+    } else {
+      target.type = 'password'; eyeShow.style.display = ''; eyeHide.style.display = 'none';
+    }
+  });
+});
+
+// ── Algorithm pills ────────────────────────────────────────────────────────
+let genAlgo = 'SHA-256';
+let verAlgo = 'SHA-256';
+
+document.querySelectorAll<HTMLButtonElement>('#panel-generate .algo-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('#panel-generate .algo-pill').forEach(p => { p.classList.remove('active'); p.setAttribute('aria-checked', 'false'); });
+    pill.classList.add('active'); pill.setAttribute('aria-checked', 'true');
+    genAlgo = pill.dataset.algo!;
+  });
+});
+document.querySelectorAll<HTMLButtonElement>('#verify-algos .algo-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('#verify-algos .algo-pill').forEach(p => { p.classList.remove('active'); p.setAttribute('aria-checked', 'false'); });
+    pill.classList.add('active'); pill.setAttribute('aria-checked', 'true');
+    verAlgo = pill.dataset.algo!;
+  });
+});
+
+// ── Format toggle ──────────────────────────────────────────────────────────
+let currentFmt = 'hex';
+let currentHmacBytes: Uint8Array | null = null;
+
+document.querySelectorAll<HTMLButtonElement>('.fmt-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.fmt-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFmt = btn.dataset.fmt!;
+    if (currentHmacBytes) displayHmac(currentHmacBytes);
+  });
+});
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function bytesToB64(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes));
+}
+function displayHmac(bytes: Uint8Array) {
+  const out = document.getElementById('hmac-output')!;
+  out.textContent = currentFmt === 'hex' ? bytesToHex(bytes) : bytesToB64(bytes);
+}
+
+// ── HMAC computation ───────────────────────────────────────────────────────
+async function computeHmac(message: string, key: string, algo: string): Promise<Uint8Array> {
+  const enc = new TextEncoder();
+  const cryptoKey = await crypto.subtle.importKey(
+    'raw', enc.encode(key),
+    { name: 'HMAC', hash: `SHA-${algo.replace('SHA-', '')}` },
+    false, ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(message));
+  return new Uint8Array(sig);
+}
+
+// ── Generate ───────────────────────────────────────────────────────────────
+const btnGen = document.getElementById('btn-generate-hmac') as HTMLButtonElement;
+const hmacResult = document.getElementById('hmac-result')!;
+const hmacError = document.getElementById('hmac-error')!;
+const hmacErrorMsg = document.getElementById('hmac-error-msg')!;
+const btnCopyHmac = document.getElementById('btn-copy-hmac') as HTMLButtonElement;
+
+btnGen.addEventListener('click', async () => {
+  const message = (document.getElementById('hmac-message') as HTMLTextAreaElement).value;
+  const key = (document.getElementById('hmac-key') as HTMLInputElement).value;
+
+  hmacResult.classList.add('hidden'); hmacError.classList.add('hidden');
+
+  if (!message) { hmacErrorMsg.textContent = 'Please enter a message.'; hmacError.classList.remove('hidden'); return; }
+  if (!key) { hmacErrorMsg.textContent = 'Please enter a secret key.'; hmacError.classList.remove('hidden'); return; }
+
+  btnGen.disabled = true; btnGen.textContent = 'Generating...';
+  try {
+    currentHmacBytes = await computeHmac(message, key, genAlgo);
+    displayHmac(currentHmacBytes);
+    hmacResult.classList.remove('hidden');
+  } catch {
+    hmacErrorMsg.textContent = 'Generation failed. Please try again.';
+    hmacError.classList.remove('hidden');
+  } finally {
+    btnGen.disabled = false;
+    btnGen.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg> Generate HMAC`;
+  }
+});
+
+btnCopyHmac.addEventListener('click', async () => {
+  const text = document.getElementById('hmac-output')!.textContent || '';
+  await navigator.clipboard.writeText(text);
+  const orig = btnCopyHmac.innerHTML;
+  btnCopyHmac.textContent = '✓ Copied!';
+  setTimeout(() => { btnCopyHmac.innerHTML = orig; }, 2000);
+});
+
+// ── Verify ─────────────────────────────────────────────────────────────────
+const btnVer = document.getElementById('btn-verify-hmac') as HTMLButtonElement;
+const verMatch = document.getElementById('verify-match')!;
+const verNoMatch = document.getElementById('verify-nomatch')!;
+const verError = document.getElementById('verify-error')!;
+const verErrorMsg = document.getElementById('verify-error-msg')!;
+
+btnVer.addEventListener('click', async () => {
+  const message = (document.getElementById('verify-message') as HTMLTextAreaElement).value;
+  const key = (document.getElementById('verify-key') as HTMLInputElement).value;
+  const expected = (document.getElementById('expected-hmac') as HTMLInputElement).value.trim();
+
+  verMatch.classList.add('hidden'); verNoMatch.classList.add('hidden'); verError.classList.add('hidden');
+
+  if (!message || !key || !expected) {
+    verErrorMsg.textContent = 'Please fill in all fields.';
+    verError.classList.remove('hidden'); return;
+  }
+
+  btnVer.disabled = true; btnVer.textContent = 'Verifying...';
+  try {
+    const computed = await computeHmac(message, key, verAlgo);
+    const computedHex = bytesToHex(computed);
+    // Accept both hex and base64
+    let expectedHex = expected;
+    if (!expected.match(/^[0-9a-fA-F]+$/)) {
+      // Try base64
+      try {
+        const decoded = Uint8Array.from(atob(expected), c => c.charCodeAt(0));
+        expectedHex = bytesToHex(decoded);
+      } catch { /* keep as-is */ }
+    }
+    if (computedHex.toLowerCase() === expectedHex.toLowerCase()) {
+      verMatch.classList.remove('hidden');
+    } else {
+      verNoMatch.classList.remove('hidden');
+    }
+  } catch {
+    verErrorMsg.textContent = 'Verification failed. Please check your inputs.';
+    verError.classList.remove('hidden');
+  } finally {
+    btnVer.disabled = false;
+    btnVer.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg> Verify HMAC`;
+  }
+});
+</script>

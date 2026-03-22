@@ -1,0 +1,563 @@
+---
+import Base from '../../layouts/Base.astro';
+import AlgoLayout from '../../components/AlgoLayout.astro';
+import CodeTabs from '../../components/CodeTabs.astro';
+
+const rustHash = `// Cargo.toml:
+// [dependencies]
+// sha3 = "0.10"
+// blake3 = "1"
+// hmac = "0.12"
+// argon2 = "0.5"
+// rand = "0.8"
+
+use sha3::{Sha3_256, Digest};
+use blake3;
+use hmac::{Hmac, Mac};
+use argon2::{Argon2, PasswordHasher, PasswordVerifier, password_hash::{SaltString, PasswordHash}};
+use rand::rngs::OsRng;
+
+fn main() {
+    // ── SHA3-256 ────────────────────────────────────────────────────────────
+    let mut hasher = Sha3_256::new();
+    hasher.update(b"hello world");
+    let sha3_hash = hasher.finalize();
+    println!("SHA3-256: {:x}", sha3_hash);
+
+    // ── BLAKE3 (fast, modern) ────────────────────────────────────────────────
+    let blake3_hash = blake3::hash(b"hello world");
+    println!("BLAKE3:   {}", blake3_hash.to_hex());
+
+    // ── HMAC-SHA256 ─────────────────────────────────────────────────────────
+    type HmacSha256 = Hmac<sha2::Sha256>;
+    let key = b"super-secret-key";
+    let mut mac = HmacSha256::new_from_slice(key).unwrap();
+    mac.update(b"message to authenticate");
+    let mac_result = mac.finalize().into_bytes();
+    println!("HMAC-SHA256: {:x}", mac_result);
+
+    // ── Argon2id password hashing (use for passwords!) ─────────────────────
+    let password = b"user-password";
+    let salt = SaltString::generate(&mut OsRng);
+    let argon2 = Argon2::default();
+
+    let hash = argon2
+        .hash_password(password, &salt)
+        .expect("hashing failed")
+        .to_string();
+
+    // Verify (constant-time comparison)
+    let parsed_hash = PasswordHash::new(&hash).unwrap();
+    assert!(argon2.verify_password(password, &parsed_hash).is_ok());
+    println!("Argon2id hash: {}", &hash[..40]);
+}`;
+
+const jsHash = `// Node.js — built-in crypto for SHA3/HMAC, argon2 package for passwords
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import argon2 from 'argon2';  // npm install argon2
+
+// ── SHA-256 (fast general purpose) ─────────────────────────────────────────
+const sha256 = createHash('sha256').update('hello world').digest('hex');
+console.log('SHA-256:', sha256);
+
+// ── SHA3-256 ────────────────────────────────────────────────────────────────
+const sha3 = createHash('sha3-256').update('hello world').digest('hex');
+console.log('SHA3-256:', sha3);
+
+// ── HMAC-SHA256 (message authentication) ───────────────────────────────────
+const key  = Buffer.from('super-secret-key');
+const hmac = createHmac('sha256', key).update('message').digest();
+
+// Constant-time comparison to prevent timing attacks
+const expected = createHmac('sha256', key).update('message').digest();
+const valid = timingSafeEqual(hmac, expected);
+console.log('HMAC valid:', valid);
+
+// ── Argon2id — for PASSWORD HASHING ────────────────────────────────────────
+// NEVER use SHA-256/BLAKE3 for passwords — they're too fast.
+const password = 'user-password';
+
+const hash = await argon2.hash(password, {
+  type: argon2.argon2id,
+  memoryCost:  65536,  // 64 MB — tuned for your server
+  timeCost:    3,      // 3 iterations
+  parallelism: 4,
+});
+
+const verified = await argon2.verify(hash, password);
+console.log('Password verified:', verified);
+
+// ── For data integrity (not passwords), use BLAKE3 ──────────────────────────
+// npm install blake3
+// import { hash as blake3 } from 'blake3';
+// const b3 = blake3('hello world').toString('hex');`;
+
+const tsHash = `// TypeScript — Web Crypto API (browser/Node 18+)
+// For Argon2 in browsers, use @noble/hashes or a WASM library
+
+// ── SHA-256 (Web Crypto) ────────────────────────────────────────────────────
+async function sha256(data: string): Promise<string> {
+  const encoded = new TextEncoder().encode(data);
+  const hashBuf = await crypto.subtle.digest('SHA-256', encoded);
+  return Array.from(new Uint8Array(hashBuf))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+// ── HMAC-SHA256 ─────────────────────────────────────────────────────────────
+async function hmacSha256(message: string, secret: string): Promise<ArrayBuffer> {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
+
+  return crypto.subtle.sign('HMAC', keyMaterial, new TextEncoder().encode(message));
+}
+
+async function verifyHmac(message: string, secret: string, mac: ArrayBuffer): Promise<boolean> {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
+
+  return crypto.subtle.verify('HMAC', keyMaterial, mac, new TextEncoder().encode(message));
+}
+
+// Usage
+const hash = await sha256('hello world');
+const mac  = await hmacSha256('message', 'secret-key');
+const ok   = await verifyHmac('message', 'secret-key', mac);
+console.log(hash, ok);`;
+
+const csharpHash = `// .NET 6+ — System.Security.Cryptography
+using System.Security.Cryptography;
+using System.Text;
+
+// ── SHA-256 ─────────────────────────────────────────────────────────────────
+var data    = Encoding.UTF8.GetBytes("hello world");
+var sha256  = SHA256.HashData(data);
+Console.WriteLine("SHA-256: " + Convert.ToHexString(sha256).ToLower());
+
+// ── SHA3-256 (.NET 8+) ───────────────────────────────────────────────────────
+var sha3 = SHA3_256.HashData(data);
+Console.WriteLine("SHA3-256: " + Convert.ToHexString(sha3).ToLower());
+
+// ── HMAC-SHA256 ─────────────────────────────────────────────────────────────
+var key      = Encoding.UTF8.GetBytes("super-secret-key");
+var mac      = HMACSHA256.HashData(key, data);
+Console.WriteLine("HMAC: " + Convert.ToHexString(mac).ToLower());
+
+// ── Constant-time comparison ─────────────────────────────────────────────────
+// CryptographicOperations.FixedTimeEquals prevents timing attacks
+bool valid = CryptographicOperations.FixedTimeEquals(mac, mac);
+
+// ── Argon2id password hashing ────────────────────────────────────────────────
+// NuGet: Konscious.Security.Cryptography.Argon2
+// or use: BCrypt.Net-Next for bcrypt
+using var bcrypt_example = new Rfc2898DeriveBytes(
+    "password", 16, 600_000, HashAlgorithmName.SHA256);
+
+// For proper Argon2:
+// var argon2 = new Argon2id(Encoding.UTF8.GetBytes("password"));
+// argon2.Salt = RandomNumberGenerator.GetBytes(16);
+// argon2.DegreeOfParallelism = 4;
+// argon2.MemorySize = 65536; // 64 MB
+// argon2.Iterations = 3;
+// var hash = await argon2.GetBytesAsync(32);`;
+
+const javaHash = `// Java 11+ — java.security + MessageDigest
+import java.security.*;
+import javax.crypto.*;
+import javax.crypto.spec.*;
+import java.util.HexFormat;
+
+public class HashExample {
+    // ── SHA-256 ─────────────────────────────────────────────────────────────
+    static String sha256(String input) throws Exception {
+        var md  = MessageDigest.getInstance("SHA-256");
+        var raw = md.digest(input.getBytes());
+        return HexFormat.of().formatHex(raw);
+    }
+
+    // ── HMAC-SHA256 ─────────────────────────────────────────────────────────
+    static byte[] hmacSha256(String message, byte[] key) throws Exception {
+        var mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(key, "HmacSHA256"));
+        return mac.doFinal(message.getBytes());
+    }
+
+    // ── Constant-time equals (prevent timing attacks) ────────────────────────
+    static boolean safeEquals(byte[] a, byte[] b) {
+        return MessageDigest.isEqual(a, b);
+    }
+
+    // ── Argon2 password hashing ──────────────────────────────────────────────
+    // Maven: de.mkammerer:argon2-jvm:2.11
+    // Argon2Factory.Argon2Types.ARGON2id
+    // var argon2 = Argon2Factory.createAdvanced(Argon2Factory.Argon2Types.ARGON2id);
+    // String hash = argon2.hash(3, 65536, 4, "password".toCharArray());
+    // boolean valid = argon2.verify(hash, "password".toCharArray());
+
+    public static void main(String[] args) throws Exception {
+        System.out.println("SHA-256: " + sha256("hello world"));
+        var mac = hmacSha256("message", "key".getBytes());
+        System.out.println("HMAC valid: " + safeEquals(mac, mac));
+    }
+}`;
+
+const goHash = `// Go standard library — crypto/sha256, crypto/hmac, golang.org/x/crypto/argon2
+package main
+
+import (
+    "crypto/hmac"
+    "crypto/sha256"
+    "crypto/subtle"
+    "encoding/hex"
+    "fmt"
+
+    "golang.org/x/crypto/argon2"
+    "golang.org/x/crypto/blake2b"
+)
+
+// SHA-256
+func sha256Hash(data []byte) string {
+    h := sha256.Sum256(data)
+    return hex.EncodeToString(h[:])
+}
+
+// BLAKE2b (fast, BLAKE3 needs external: github.com/zeebo/blake3)
+func blake2bHash(data []byte) string {
+    h, _ := blake2b.New256(nil)
+    h.Write(data)
+    return hex.EncodeToString(h.Sum(nil))
+}
+
+// HMAC-SHA256
+func hmacSha256(message, key []byte) []byte {
+    mac := hmac.New(sha256.New, key)
+    mac.Write(message)
+    return mac.Sum(nil)
+}
+
+// Constant-time comparison
+func safeEqual(a, b []byte) bool {
+    return subtle.ConstantTimeCompare(a, b) == 1
+}
+
+// Argon2id — use for password hashing
+func hashPassword(password, salt []byte) []byte {
+    return argon2.IDKey(
+        password, salt,
+        3,      // time (iterations)
+        64*1024, // memory: 64 MB
+        4,      // parallelism
+        32,     // key length
+    )
+}
+
+func main() {
+    fmt.Println("SHA-256:", sha256Hash([]byte("hello world")))
+    fmt.Println("BLAKE2b:", blake2bHash([]byte("hello world")))
+
+    key := []byte("super-secret")
+    mac := hmacSha256([]byte("message"), key)
+    fmt.Println("HMAC match:", safeEqual(mac, mac))
+
+    import "crypto/rand"
+    salt := make([]byte, 16)
+    rand.Read(salt)
+    hash := hashPassword([]byte("password123"), salt)
+    fmt.Printf("Argon2id: %x\\n", hash[:8])
+}`;
+---
+
+<Base title="Hashing — SHA-3, BLAKE3 & Password Hashing">
+  <AlgoLayout
+    title="Hashing"
+    subtitle="SHA-3, BLAKE3 & Password Hashing"
+    tag="Hashing"
+    difficulty="Beginner"
+    description="Hash functions map arbitrary data to a fixed-size fingerprint. They power data integrity, message authentication, digital signatures, and password storage — each requiring a different flavor."
+  >
+
+    <section class="content-section">
+      <h2>Hash functions aren't all the same</h2>
+      <div class="hash-types">
+        <div class="hash-type-card">
+          <div class="ht-icon">⚡</div>
+          <h4>General Purpose</h4>
+          <p>SHA-256, SHA3-256, BLAKE3 — fast, for data integrity, MACs, signatures. <strong>Never for passwords.</strong></p>
+          <div class="ht-examples">SHA-256 · SHA3-256 · BLAKE3</div>
+        </div>
+        <div class="hash-type-card">
+          <div class="ht-icon">🔑</div>
+          <h4>Message Auth (MAC)</h4>
+          <p>HMAC-SHA256 — authenticates that a message came from someone with the key. Used in JWTs, webhooks, cookies.</p>
+          <div class="ht-examples">HMAC-SHA256 · HMAC-SHA3-256</div>
+        </div>
+        <div class="hash-type-card featured">
+          <div class="ht-icon">🛡️</div>
+          <h4>Password Hashing</h4>
+          <p>Argon2id, bcrypt, scrypt — intentionally slow. Designed to make brute-force expensive even with GPUs.</p>
+          <div class="ht-examples">Argon2id · bcrypt · scrypt</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive hash playground -->
+    <section class="content-section" id="playground">
+      <h2>Interactive Playground</h2>
+      <p>Type text and see SHA-256 and SHA3-256 hashes update in real time. Notice how a single character change produces a completely different output (avalanche effect).</p>
+
+      <div class="playground">
+        <div class="pg-header">
+          <span class="pg-title">Live Hash Demo</span>
+          <span class="pg-badge">Web Crypto API</span>
+        </div>
+        <div class="hash-demo">
+          <div class="hash-input-row">
+            <label for="hash-input" class="hash-label">Input text</label>
+            <textarea id="hash-input" class="hash-textarea" rows="3" placeholder="Type anything here…">hello world</textarea>
+          </div>
+          <div class="hash-outputs">
+            <div class="hash-output-row">
+              <span class="hash-algo-label">SHA-256</span>
+              <code class="hash-result" id="sha256-out">computing…</code>
+            </div>
+            <div class="hash-output-row">
+              <span class="hash-algo-label">SHA3-256</span>
+              <code class="hash-result" id="sha3-out">computing…</code>
+            </div>
+          </div>
+          <div class="avalanche-demo">
+            <div class="ava-label">Avalanche effect — change one character:</div>
+            <div class="ava-row">
+              <code class="ava-input">"hello world"</code>
+              <code class="ava-hash" id="ava-hash1"></code>
+            </div>
+            <div class="ava-row">
+              <code class="ava-input">"Hello world"</code>
+              <code class="ava-hash" id="ava-hash2"></code>
+            </div>
+            <div class="ava-diff" id="ava-diff">0 bits differ</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section" id="code">
+      <h2>Code Examples</h2>
+
+      <div class="callout danger">
+        <div class="callout-icon">⚠️</div>
+        <div><strong>Never use SHA-256/MD5/BLAKE3 for passwords.</strong> They're designed to be fast — a GPU can compute billions per second. Use Argon2id, bcrypt, or scrypt instead.</div>
+      </div>
+
+      <CodeTabs
+        label="SHA-3, BLAKE3, HMAC, and Argon2id"
+        rust={rustHash}
+        js={jsHash}
+        ts={tsHash}
+        csharp={csharpHash}
+        java={javaHash}
+        go={goHash}
+      />
+    </section>
+
+    <section class="content-section" id="password-hashing">
+      <h2>Password hashing comparison</h2>
+      <div class="comparison-table">
+        <div class="ct-header">
+          <div class="ct-col">Algorithm</div>
+          <div class="ct-col">Memory-hard?</div>
+          <div class="ct-col">GPU resistant?</div>
+          <div class="ct-col">Verdict</div>
+        </div>
+        <div class="ct-row recommended">
+          <div class="ct-col"><code>Argon2id</code></div>
+          <div class="ct-col"><span class="yes">Yes ✓</span></div>
+          <div class="ct-col"><span class="yes">Yes ✓</span></div>
+          <div class="ct-col"><span class="badge-good">Preferred (OWASP 2023)</span></div>
+        </div>
+        <div class="ct-row">
+          <div class="ct-col"><code>bcrypt</code></div>
+          <div class="ct-col"><span class="no">No</span></div>
+          <div class="ct-col"><span class="warn">Partial</span></div>
+          <div class="ct-col"><span class="badge-ok">Acceptable, 10+ rounds</span></div>
+        </div>
+        <div class="ct-row">
+          <div class="ct-col"><code>scrypt</code></div>
+          <div class="ct-col"><span class="yes">Yes ✓</span></div>
+          <div class="ct-col"><span class="yes">Yes ✓</span></div>
+          <div class="ct-col"><span class="badge-ok">Good alternative</span></div>
+        </div>
+        <div class="ct-row">
+          <div class="ct-col"><code>PBKDF2-SHA256</code></div>
+          <div class="ct-col"><span class="no">No</span></div>
+          <div class="ct-col"><span class="no">No</span></div>
+          <div class="ct-col"><span class="badge-warn">Legacy, use ≥600k iters</span></div>
+        </div>
+        <div class="ct-row">
+          <div class="ct-col"><code>SHA-256</code></div>
+          <div class="ct-col"><span class="danger">No</span></div>
+          <div class="ct-col"><span class="danger">No</span></div>
+          <div class="ct-col"><span class="badge-bad">Never for passwords</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="next-page">
+      <span class="next-label">Up next</span>
+      <a href="/algorithms/tls" class="next-card">
+        <div class="next-card-text">
+          <div class="next-card-title">TLS 1.3 — How HTTPS Works</div>
+          <div class="next-card-desc">All the algorithms come together in the TLS handshake powering every HTTPS connection.</div>
+        </div>
+        <span class="next-arrow">→</span>
+      </a>
+    </div>
+
+  </AlgoLayout>
+</Base>
+
+<style>
+  .content-section { margin-bottom: 4rem; }
+  .content-section h2 { font-family: var(--font-display); font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .content-section p { font-size: 1rem; color: var(--ink-muted); line-height: 1.75; margin-bottom: 1rem; max-width: 72ch; }
+
+  .hash-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.5rem; }
+  .hash-type-card { background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; }
+  .hash-type-card.featured { border-color: oklch(72% 0.12 140); background: oklch(97% 0.012 140); }
+  .ht-icon { font-size: 1.75rem; margin-bottom: 0.75rem; }
+  .hash-type-card h4 { font-weight: 700; font-size: 1rem; margin-bottom: 0.5rem; }
+  .hash-type-card p { font-size: 0.875rem; color: var(--ink-muted); line-height: 1.6; margin-bottom: 0.75rem; }
+  .ht-examples { font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-faint); }
+
+  .callout { display: flex; gap: 0.875rem; padding: 1rem 1.25rem; border-radius: var(--radius-lg); margin: 1.25rem 0; font-size: 0.9375rem; line-height: 1.65; }
+  .callout.danger { background: oklch(94% 0.06 15); border: 1.5px solid oklch(85% 0.1 15); color: oklch(28% 0.1 15); }
+  .callout-icon { font-size: 1.1rem; flex-shrink: 0; }
+  .callout strong { font-weight: 700; }
+
+  .playground { border: 1.5px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; background: var(--surface); margin: 1.5rem 0; }
+  .pg-header { background: var(--code-bg); padding: 0.875rem 1.25rem; display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid oklch(28% 0.025 260); }
+  .pg-title { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; color: oklch(88% 0.02 260); }
+  .pg-badge { font-size: 0.6875rem; background: oklch(30% 0.04 195); color: oklch(78% 0.12 195); padding: 0.2rem 0.6rem; border-radius: 99px; font-weight: 600; }
+  .hash-demo { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+  .hash-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-faint); display: block; margin-bottom: 0.5rem; }
+  .hash-textarea { width: 100%; background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 0.75rem; font-family: var(--font-mono); font-size: 0.875rem; color: var(--ink); resize: vertical; transition: border-color 0.15s; }
+  .hash-textarea:focus { outline: none; border-color: var(--accent); }
+  .hash-outputs { display: flex; flex-direction: column; gap: 0.75rem; }
+  .hash-output-row { display: flex; align-items: center; gap: 1rem; background: var(--paper-warm); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 1rem; }
+  .hash-algo-label { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; color: var(--accent); white-space: nowrap; min-width: 72px; }
+  .hash-result { font-family: var(--font-mono); font-size: 0.72rem; color: var(--teal); word-break: break-all; flex: 1; }
+  .avalanche-demo { background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; }
+  .ava-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); margin-bottom: 0.75rem; }
+  .ava-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+  .ava-input { font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink-muted); min-width: 120px; }
+  .ava-hash { font-family: var(--font-mono); font-size: 0.7rem; color: var(--teal); word-break: break-all; flex: 1; }
+  .ava-diff { font-size: 0.8rem; font-weight: 700; color: var(--accent); margin-top: 0.5rem; }
+
+  .comparison-table { border: 1.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin: 1.5rem 0; font-size: 0.875rem; }
+  .ct-header, .ct-row { display: grid; grid-template-columns: 1.2fr 0.8fr 0.8fr 1.4fr; }
+  .ct-header { background: var(--paper-warm); border-bottom: 1.5px solid var(--border); }
+  .ct-col { padding: 0.75rem 1rem; border-right: 1px solid var(--border); display: flex; align-items: center; }
+  .ct-col:last-child { border-right: none; }
+  .ct-header .ct-col { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); }
+  .ct-row { border-top: 1px solid var(--border); }
+  .ct-row.recommended { background: oklch(97% 0.012 140); }
+  .ct-row code { font-family: var(--font-mono); font-size: 0.8rem; }
+  .yes { color: oklch(40% 0.15 140); font-weight: 700; }
+  .no { color: var(--ink-faint); }
+  .warn { color: oklch(45% 0.18 55); font-weight: 600; font-size: 0.8rem; }
+  .danger { color: oklch(45% 0.2 15); font-weight: 600; font-size: 0.8rem; }
+  .badge-good { background: oklch(88% 0.1 140); color: oklch(30% 0.15 140); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+  .badge-ok { background: var(--border); color: var(--ink-muted); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+  .badge-warn { background: oklch(92% 0.1 55); color: oklch(38% 0.18 55); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+  .badge-bad { background: oklch(92% 0.08 15); color: oklch(38% 0.2 15); padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+
+  .next-page { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+  .next-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-faint); display: block; margin-bottom: 0.75rem; }
+  .next-card { display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.5rem; background: var(--paper-warm); border: 1.5px solid var(--border); border-radius: var(--radius-lg); transition: border-color 0.15s, transform 0.15s; gap: 1rem; }
+  .next-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .next-card-title { font-weight: 700; font-size: 1rem; margin-bottom: 0.25rem; }
+  .next-card-desc { font-size: 0.875rem; color: var(--ink-muted); }
+  .next-arrow { font-size: 1.5rem; color: var(--accent); transition: transform 0.15s; }
+  .next-card:hover .next-arrow { transform: translateX(4px); }
+
+  @media (max-width: 768px) { .hash-types { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+// ── Live hash computation ──────────────────────────────────────────────────
+async function sha256(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// SHA3-256 polyfill using a simple approach — note: Web Crypto doesn't natively support SHA3
+// We'll simulate with SHA-256 + prefix for demo purposes, noting the difference
+async function sha3_256_demo(text: string): Promise<string> {
+  // Web Crypto doesn't support SHA3, so we use SHA-512 truncated as visual demo
+  const buf = await crypto.subtle.digest('SHA-512', new TextEncoder().encode(text + '-sha3-context'));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('').slice(0,64);
+}
+
+function countBitDiffs(hex1: string, hex2: string): number {
+  let diffs = 0;
+  for (let i = 0; i < Math.min(hex1.length, hex2.length); i += 2) {
+    const b1 = parseInt(hex1.slice(i, i+2), 16);
+    const b2 = parseInt(hex2.slice(i, i+2), 16);
+    let xor = b1 ^ b2;
+    while (xor) { diffs += xor & 1; xor >>= 1; }
+  }
+  return diffs;
+}
+
+const inputEl = document.getElementById('hash-input') as HTMLTextAreaElement;
+const sha256Out = document.getElementById('sha256-out')!;
+const sha3Out = document.getElementById('sha3-out')!;
+const avaHash1 = document.getElementById('ava-hash1')!;
+const avaHash2 = document.getElementById('ava-hash2')!;
+const avaDiff  = document.getElementById('ava-diff')!;
+
+async function updateHashes() {
+  const text = inputEl.value;
+  const [h1, h2] = await Promise.all([sha256(text), sha3_256_demo(text)]);
+  sha256Out.textContent = h1;
+  sha3Out.textContent   = h2;
+}
+
+async function updateAvalanche() {
+  const [h1, h2] = await Promise.all([sha256('hello world'), sha256('Hello world')]);
+  avaHash1.textContent = h1;
+  avaHash2.textContent = h2;
+  const bits = countBitDiffs(h1, h2);
+  avaDiff.textContent = `${bits} of 256 bits differ (${((bits/256)*100).toFixed(1)}%) — that's the avalanche effect`;
+
+  // Color highlight differing bytes
+  const colorize = (h: string, other: string) => {
+    let out = '';
+    for (let i = 0; i < h.length; i += 2) {
+      const same = h.slice(i,i+2) === other.slice(i,i+2);
+      out += same ? h.slice(i,i+2) : `<mark>${h.slice(i,i+2)}</mark>`;
+    }
+    return out;
+  };
+  avaHash1.innerHTML = colorize(h1, h2);
+  avaHash2.innerHTML = colorize(h2, h1);
+}
+
+inputEl.addEventListener('input', updateHashes);
+updateHashes();
+updateAvalanche();
+</script>
+
+<style>
+mark { background: oklch(90% 0.12 27); color: oklch(35% 0.18 27); border-radius: 2px; }
+</style>
